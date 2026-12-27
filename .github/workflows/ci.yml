@@ -1,0 +1,23 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: nixbuild/nix-quick-install-action@v36
+
+      - uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-${{ hashFiles('flake.*', 'nix/**', '*.opam') }}
+          restore-prefixes-first-match: nix-
+
+      - name: Build and test
+        run: |
+          nix develop --command dune build
+          nix develop --command dune runtest
+          nix develop --command dune build --profile release
