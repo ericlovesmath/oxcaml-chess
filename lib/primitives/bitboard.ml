@@ -2,7 +2,7 @@ open Core
 module I = Stdlib_upstream_compatible.Int64_u
 module U = Ocaml_intrinsics_kernel.Int64.Unboxed
 
-type t = int64#
+type t = int64_u
 
 let empty = #0L
 let full = I.lognot empty

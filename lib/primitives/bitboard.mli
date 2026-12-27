@@ -1,6 +1,6 @@
 (** Unboxed bitboard, representing a set of squares on the board *)
 
-type t = int64#
+type t = int64_u
 
 val empty : t
 val full : t
