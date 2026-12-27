@@ -1,8 +1,6 @@
-# OxCaml build issues, remove once patched upstream
 _: prev:
 let
-  # OxCaml keeps some packages in subfolders of the compiler's repo, and opam-nix ignores
-  # the opam field that says which. https://github.com/georgyo/avalon-bonsai/pull/35
+  # TODO: Remove once https://github.com/tweag/opam-nix/issues/166 is fixed
   useSubfolder =
     package:
     let
@@ -13,8 +11,7 @@ let
     else
       package.overrideAttrs { setSourceRoot = "sourceRoot=$(echo */${folder})"; };
 
-  # gitlab.inria.fr (for menhir) sends a web page instead of the file, so download from
-  # opam's mirror
+  # TODO: Remove once gitlab.inria.fr (menhir) stops blocking downloads
   fetchurl =
     args:
     let
