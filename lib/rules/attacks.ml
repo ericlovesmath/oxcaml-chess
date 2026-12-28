@@ -41,15 +41,15 @@ let queen ~occupancy square = B.(bishop ~occupancy square lor rook ~occupancy sq
 
 (* For testing *)
 let parse pieces =
-  List.map pieces ~f:(fun piece ->
+  List.map pieces ~f:(fun piece : Board.placed ->
     let letter = piece.[0] in
     let color = if Char.is_uppercase letter then Piece.Color.White else Black in
     let kind = Option.value_exn (Piece.Kind.of_char letter) in
     let square = Square.of_string_exn (String.drop_prefix piece 1) in
-    color, kind, square)
+    { piece = #{ color; kind }; square })
 ;;
 
-let attacks_of ~occupancy (color, (kind : Piece.Kind.t), square) =
+let attacks_of ~occupancy ({ piece = #{ color; kind }; square } : Board.placed) =
   match kind with
   | Pawn -> pawn color (B.of_square square)
   | Knight -> knight square
@@ -64,7 +64,8 @@ let show pieces color =
   let board = Board.of_pieces pieces in
   let attacked =
     pieces
-    |> List.filter ~f:(fun (owner, _, _) -> Piece.Color.equal owner color)
+    |> List.filter ~f:(fun ({ piece; _ } : Board.placed) ->
+      Piece.Color.equal piece.#color color)
     |> (List.fold [@kind value_or_null bits64]) ~init:B.empty ~f:(fun acc piece ->
       B.(acc lor attacks_of ~occupancy:(Board.occupancy board) piece))
   in

@@ -1,4 +1,5 @@
 open Core
+open Ox
 open Chess_primitives
 module B = Bitboard
 
@@ -13,9 +14,15 @@ let walk square direction =
   acc
 ;;
 
-let table direction =
-  (Iarray.init [@kind bits64]) 64 ~f:(fun i -> walk (Square.unsafe_of_int i) direction)
+(** A table with an entry for every square *)
+let init ~f =
+  (Iarray.init [@kind bits64]) 64 ~f:(fun i -> f (Square.unsafe_of_i64 (I64.of_int i)))
+  [@nontail]
 ;;
+
+(* No bounds checks below, as every table comes from [init] and so has 64 entries *)
+
+let table direction = init ~f:(fun square -> walk square direction)
 
 (* Top level, so built once at init - [ray]'s [zero_alloc strict] is what keeps them there *)
 let north = table North
@@ -27,7 +34,7 @@ let north_west = table North_west
 let south_east = table South_east
 let south_west = table South_west
 
-let ray (square : Square.t) (direction : B.Direction.t) =
+let ray square (direction : B.Direction.t) =
   let table =
     match direction with
     | North -> north
@@ -39,7 +46,7 @@ let ray (square : Square.t) (direction : B.Direction.t) =
     | South_east -> south_east
     | South_west -> south_west
   in
-  Iarray.unsafe_get table (square :> int)
+  [%addr.imm.unsafe !(table.(Square.to_i64 square))]
 [@@inline]
 ;;
 
@@ -50,11 +57,11 @@ let union_directions list ~f =
 ;;
 
 let kings =
-  (Iarray.init [@kind bits64]) 64 ~f:(fun i ->
-    union_directions B.Direction.all ~f:(B.shift (B.of_square (Square.unsafe_of_int i))))
+  init ~f:(fun square ->
+    union_directions B.Direction.all ~f:(B.shift (B.of_square square)))
 ;;
 
-let king (square : Square.t) = Iarray.unsafe_get kings (square :> int) [@@inline]
+let king square = [%addr.imm.unsafe !(kings.(Square.to_i64 square))] [@@inline]
 
 let hops : (B.Direction.t * B.Direction.t) list =
   [ North_east, North
@@ -69,12 +76,12 @@ let hops : (B.Direction.t * B.Direction.t) list =
 ;;
 
 let knights =
-  (Iarray.init [@kind bits64]) 64 ~f:(fun i ->
-    let b = B.of_square (Square.unsafe_of_int i) in
+  init ~f:(fun square ->
+    let b = B.of_square square in
     union_directions hops ~f:(fun (d, d') -> B.shift (B.shift b d) d'))
 ;;
 
-let knight (square : Square.t) = Iarray.unsafe_get knights (square :> int) [@@inline]
+let knight square = [%addr.imm.unsafe !(knights.(Square.to_i64 square))] [@@inline]
 
 let%expect_test "every ray out of a square" =
   let star square = union_directions B.Direction.all ~f:(ray square) in

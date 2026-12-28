@@ -1,11 +1,12 @@
 open Core
+open Unboxed_datatypes
 open Chess_primitives
 
 type t =
   { board : Board.t
   ; to_move : Piece.Color.t
   ; castling : Castling.t
-  ; en_passant : Square.t or_null
+  ; en_passant : (Square.t Option_u.t[@kind bits64]) @@ global
   ; halfmove_clock : int
   ; fullmove_number : int
   }
@@ -127,8 +128,8 @@ let invariant (t @ local) =
   if attacked_by board (Board.king_square board (Piece.Color.flip to_move)) ~by:to_move
   then fail "the side that just moved left its king in check";
   (match t.en_passant with
-   | Null -> ()
-   | This square -> check_en_passant board to_move square);
+   | T #(None, _) -> ()
+   | T #(Some, square) -> check_en_passant board to_move square);
   check_castling board t.castling
 ;;
 
@@ -144,14 +145,19 @@ let start =
     ~board:Board.start
     ~to_move:White
     ~castling:Castling.all
-    ~en_passant:Null
+    ~en_passant:((Option_u.none [@kind bits64]) ())
     ~halfmove_clock:0
     ~fullmove_number:1
 ;;
 
-(* The square a double push passes over *)
-let skipped_square ~(from : Square.t) ~(to_ : Square.t) =
-  Square.unsafe_of_int (((from :> int) + (to_ :> int)) / 2)
+(* The square a double push passes over, one step ahead of where the pawn began *)
+let skipped_square (color : Piece.Color.t) ~from =
+  let forward : Bitboard.Direction.t =
+    match color with
+    | White -> North
+    | Black -> South
+  in
+  Square.unsafe_offset from (Bitboard.Direction.delta forward)
 ;;
 
 (* A move touching a corner (as origin or destination) removed castling rights there *)
@@ -202,8 +208,8 @@ let%template make_move (t @ local) move =
        revoke_at (revoke_at castling from) to_)
   ; en_passant =
       (match Move.kind move with
-       | Double_push -> This (skipped_square ~from ~to_)
-       | Normal | En_passant | Castle -> Null)
+       | Double_push -> (Option_u.some [@kind bits64]) (skipped_square us ~from)
+       | Normal | En_passant | Castle -> (Option_u.none [@kind bits64]) ())
   ; halfmove_clock =
       (if Piece.Kind.equal moved Pawn || Move.is_capture move
        then 0
@@ -225,9 +231,10 @@ let color_name (color : Piece.Color.t) =
   | Black -> "Black"
 ;;
 
-let en_passant_name = function
-  | Null -> "-"
-  | This square -> Square.to_string square
+let en_passant_name (target : (Square.t Option_u.t[@kind bits64])) =
+  match target with
+  | T #(None, _) -> "-"
+  | T #(Some, square) -> Square.to_string square
 ;;
 
 let to_string (t @ local) =
@@ -273,7 +280,7 @@ let%expect_test "invariant rejects illegal states" =
     name
     ~board
     ?(castling = Castling.none)
-    ?(ep = Null)
+    ?(ep = "-")
     ?(half = 0)
     ?(full = 1)
     ()
@@ -285,7 +292,7 @@ let%expect_test "invariant rejects illegal states" =
              ~board
              ~to_move:White
              ~castling
-             ~en_passant:ep
+             ~en_passant:(Square.of_string ep)
              ~halfmove_clock:half
              ~fullmove_number:full);
         "Accepted"
@@ -294,13 +301,12 @@ let%expect_test "invariant rejects illegal states" =
     in
     [%sexp { case = (name : string); result : string }]
   in
-  let sq s = This (Square.of_string_exn s) in
   let base = bare_kings in
   [ attempt "legal" ~board:base ()
   ; attempt "negative clock" ~board:base ~half:(-1) ()
   ; attempt "fullmove 0" ~board:base ~full:0 ()
-  ; attempt "ep on wrong rank" ~board:base ~ep:(sq "e3") ()
-  ; attempt "ep with no pawn" ~board:base ~ep:(sq "e6") ()
+  ; attempt "ep on wrong rank" ~board:base ~ep:"e3" ()
+  ; attempt "ep with no pawn" ~board:base ~ep:"e6" ()
   ; attempt "castling with no rook" ~board:base ~castling:Castling.all ()
   ; attempt "two white kings" ~board:(put base White King "d1") ()
   ; attempt "pawn on rank 8" ~board:(put base White Pawn "a8") ()

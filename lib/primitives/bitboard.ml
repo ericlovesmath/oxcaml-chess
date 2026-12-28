@@ -1,6 +1,6 @@
 open Core
 open Ox
-module I = Ox.I64
+module I = I64
 
 (* TODO: Use [u64] once it has a more fleshed out intf *)
 type t = i64
@@ -12,12 +12,12 @@ let ( land ) a b = I.bit_and a b
 let ( lor ) a b = I.bit_or a b
 let ( lxor ) a b = I.bit_xor a b
 let lnot t = I.bit_not t
-let of_square (sq : Square.t) = I.shift_left #1L (sq :> int)
+let of_square sq = I.shift_left #1L (I.to_int_trunc (Square.to_i64 sq))
 let mem t sq = not (is_empty (t land of_square sq))
 let set t sq = t lor of_square sq
 let count t = I.to_int_trunc (I.popcount t)
-let lowest_square t = Square.unsafe_of_int (I.to_int_trunc (I.ctz t))
-let highest_square t = Square.unsafe_of_int (63 - I.to_int_trunc (I.clz t))
+let lowest_square t = Square.unsafe_of_i64 (I.ctz t)
+let highest_square t = Square.unsafe_of_i64 I.O.(#63L - I.clz t)
 let remove_lowest t = t land I.pred t
 let rank_mask rank = I.shift_left #0xFFL (rank * 8)
 let file_mask file = I.shift_left #0x0101010101010101L file
@@ -287,11 +287,18 @@ let%expect_test "delta is the step that shift takes" =
     let agrees square =
       let stepped = shift (of_square square) direction in
       is_empty stepped
-      || (lowest_square stepped :> int) = (square :> int) + Direction.delta direction
+      || Square.equal
+           (lowest_square stepped)
+           (Square.unsafe_offset square (Direction.delta direction))
     in
     [%sexp
       { direction = (Direction.to_string direction : string)
-      ; agrees = (List.for_all Square.all ~f:agrees : bool)
+      ; agrees =
+          ((List.fold [@kind bits64 value_or_null])
+             Square.all
+             ~init:true
+             ~f:(fun acc square -> acc && agrees square)
+           : bool)
       }]
   in
   List.map Direction.all ~f:checked |> Expectable.print;

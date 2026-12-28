@@ -1,4 +1,5 @@
 open Core
+open Ox
 
 type kind =
   | Normal
@@ -7,7 +8,7 @@ type kind =
   | Castle
 [@@deriving equal]
 
-type t = int
+type t = i64
 
 (* Bit layout: from 6 | to_ 6 | moved 3 | captured 3 | promotion 3 | kind 2 *)
 
@@ -34,12 +35,13 @@ let move_kind_of_index = function
 
 (* Field Accessors *)
 
-let from t = Square.unsafe_of_int (t land 0x3F)
-let to_ t = Square.unsafe_of_int ((t lsr to_shift) land 0x3F)
-let kind t = move_kind_of_index ((t lsr kind_shift) land 0x3)
+let field t shift ~mask = I64.O.((t lsr shift) land mask)
+let from t = Square.unsafe_of_i64 (field t 0 ~mask:#0x3FL)
+let to_ t = Square.unsafe_of_i64 (field t to_shift ~mask:#0x3FL)
+let kind t = move_kind_of_index (I64.to_int_trunc (field t kind_shift ~mask:#0x3L))
 
 (** The three bits at [shift], holds piece kind or [absent] *)
-let kind_index t shift = (t lsr shift) land 0x7
+let kind_index t shift = I64.to_int_trunc (field t shift ~mask:#0x7L)
 
 let moved t = Piece.Kind.unsafe_of_index (kind_index t moved_shift)
 
@@ -76,12 +78,14 @@ let[@inline] index_of_piece = function
 ;;
 
 let[@inline] create ~from ~to_ ~moved ~captured ~promotion ~kind =
-  (from : Square.t :> int)
-  lor ((to_ : Square.t :> int) lsl to_shift)
-  lor (Piece.Kind.to_index moved lsl moved_shift)
-  lor (index_of_piece captured lsl captured_shift)
-  lor (index_of_piece promotion lsl promotion_shift)
-  lor (index_of_move_kind kind lsl kind_shift)
+  let open I64.O in
+  let[@inline] at shift index = I64.of_int index lsl shift in
+  Square.to_i64 from
+  lor (Square.to_i64 to_ lsl to_shift)
+  lor at moved_shift (Piece.Kind.to_index moved)
+  lor at captured_shift (index_of_piece captured)
+  lor at promotion_shift (index_of_piece promotion)
+  lor at kind_shift (index_of_move_kind kind)
 ;;
 
 (* Constructors *)
@@ -158,17 +162,21 @@ let san move =
     [%string "%{mover}%{takes}%{to_ move#Square}%{promotion}"]
 ;;
 
-let diagram ~color moves =
+let diagram ~color (moves : (t List.t[@kind bits64])) =
   let symbol square =
-    let is_to move = Square.equal (to_ move) square in
-    let is_victim move =
-      equal_kind (kind move) En_passant && Square.equal (captured_square move) square
+    let at square_of =
+      (List.filter [@kind bits64]) moves ~f:(fun move ->
+        Square.equal (square_of move) square)
     in
-    match List.find moves ~f:(fun move -> Square.equal (from move) square) with
-    | Some move -> Piece.to_char #{ color; kind = moved move }
-    | None when List.exists moves ~f:is_to -> '*'
-    | None when List.exists moves ~f:is_victim -> 'x'
-    | None -> '.'
+    let victims =
+      (List.filter [@kind bits64]) (at captured_square) ~f:(fun move ->
+        equal_kind (kind move) En_passant)
+    in
+    match at from, at to_, victims with
+    | move :: _, _, _ -> Piece.to_char #{ color; kind = moved move }
+    | [], _ :: _, _ -> '*'
+    | [], [], _ :: _ -> 'x'
+    | [], [], [] -> '.'
   in
   Square.diagram ~f:symbol |> String.concat_lines
 ;;
@@ -176,18 +184,20 @@ let diagram ~color moves =
 let sq = Square.of_string_exn
 
 let%expect_test "every constructor tested" =
-  [ "quiet", quiet ~moved:Knight ~from:(sq "g1") ~to_:(sq "f3")
-  ; "capture", capture ~moved:Knight ~captured:Pawn ~from:(sq "g1") ~to_:(sq "f3")
-  ; "double_push", double_push ~from:(sq "e2")
-  ; "en_passant", en_passant ~from:(sq "e5") ~to_:(sq "d6")
-  ; "castle kingside", castle ~color:White ~side:Kingside
-  ; "castle queenside", castle ~color:White ~side:Queenside
-  ; "promote", promote ~to_kind:Queen ~captured:Null ~from:(sq "a7") ~to_:(sq "a8")
-  ; ( "promote capture"
-    , promote ~to_kind:Queen ~captured:(This Rook) ~from:(sq "a7") ~to_:(sq "b8") )
+  let row kind move =
+    [%sexp { kind : string; san = (san move : string); uci = (to_string move : string) }]
+  in
+  [ row "quiet" (quiet ~moved:Knight ~from:(sq "g1") ~to_:(sq "f3"))
+  ; row "capture" (capture ~moved:Knight ~captured:Pawn ~from:(sq "g1") ~to_:(sq "f3"))
+  ; row "double_push" (double_push ~from:(sq "e2"))
+  ; row "en_passant" (en_passant ~from:(sq "e5") ~to_:(sq "d6"))
+  ; row "castle kingside" (castle ~color:White ~side:Kingside)
+  ; row "castle queenside" (castle ~color:White ~side:Queenside)
+  ; row "promote" (promote ~to_kind:Queen ~captured:Null ~from:(sq "a7") ~to_:(sq "a8"))
+  ; row
+      "promote capture"
+      (promote ~to_kind:Queen ~captured:(This Rook) ~from:(sq "a7") ~to_:(sq "b8"))
   ]
-  |> List.map ~f:(fun (kind, move) ->
-    [%sexp { kind : string; san = (san move : string); uci = (to_string move : string) }])
   |> Expectable.print;
   [%expect
     {|

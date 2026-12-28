@@ -1,4 +1,5 @@
 open Core
+open Unboxed_datatypes
 open Chess_primitives
 
 let fail message = failwith [%string "Fen: %{message}"]
@@ -42,8 +43,9 @@ let to_board_exn s =
       let files = expand_rank field in
       let width = List.length files in
       if width <> 8 then fail [%string "rank %{rank + 1#Int} has %{width#Int} files"];
-      List.filter_mapi files ~f:(fun file ->
-        Option.map ~f:(fun (color, kind) -> color, kind, Square.create ~rank ~file)))
+      List.filter_mapi files ~f:(fun file piece ->
+        let%map.Option color, kind = piece in
+        ({ piece = #{ color; kind }; square = Square.create ~rank ~file } : Board.placed)))
   in
   let board = Board.of_pieces pieces in
   Board.invariant board;
@@ -56,8 +58,8 @@ let of_position pos =
   let castling = Position.castling pos in
   let en_passant =
     match Position.en_passant pos with
-    | This square -> Square.to_string square
-    | Null -> "-"
+    | T #(None, _) -> "-"
+    | T #(Some, square) -> Square.to_string square
   in
   let halfmove = Position.halfmove_clock pos in
   let fullmove = Position.fullmove_number pos in
@@ -66,15 +68,20 @@ let of_position pos =
      %{fullmove#Int}"]
 ;;
 
+let fail_field name s = fail [%string {|bad %{name} "%{String.escaped s}"|}]
+
 let parse_field name of_string s =
   match of_string s with
   | Some value -> value
-  | None -> fail [%string {|bad %{name} "%{String.escaped s}"|}]
+  | None -> fail_field name s
 ;;
 
 let en_passant_of_string = function
-  | "-" -> Null
-  | s -> This (parse_field "en passant square" Square.of_string s)
+  | "-" -> (Option_u.none [@kind bits64]) ()
+  | s ->
+    let square = Square.of_string s in
+    if (Option_u.is_none [@kind bits64]) square then fail_field "en passant square" s;
+    square
 ;;
 
 let to_position s =

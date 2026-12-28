@@ -1,10 +1,11 @@
 open Core
+open Unboxed_datatypes
 open Chess_primitives
 open Chess_rules
 
 type report =
   #{ score : int
-   ; move : Move.t or_null
+   ; move : (Move.t Option_u.t[@kind bits64])
    ; nodes : int
    }
 
@@ -70,8 +71,8 @@ let rec apply position moves =
   | [] -> Ok position
   | token :: rest ->
     (match Movegen.find position token with
-     | Null -> Error [%string "unrecognised move %{token}"]
-     | This move ->
+     | T #(None, _) -> Error [%string "unrecognised move %{token}"]
+     | T #(Some, move) ->
        if Position.is_legal position move
        then apply (Position.make_move position move) rest
        else Error [%string "illegal move %{token}"])
@@ -88,8 +89,8 @@ let go ~choose ~depth position =
   let #{ score; move; nodes } = choose position ~depth in
   let best =
     match move with
-    | Null -> "0000"
-    | This move -> Move.to_string move
+    | T #(None, _) -> "0000"
+    | T #(Some, move) -> Move.to_string move
   in
   [ [%string "info depth %{depth#Int} score cp %{score#Int} nodes %{nodes#Int}"]
   ; [%string "bestmove %{best}"]
@@ -134,9 +135,9 @@ module For_testing = struct
   let choose (_position @ local) ~depth:_ =
     #{ score = 0
      ; move =
-         This
+         (Option_u.some [@kind bits64])
            (Move.quiet
-              ~moved:Piece.Kind.Pawn
+              ~moved:Pawn
               ~from:(Square.of_string_exn "a1")
               ~to_:(Square.of_string_exn "a1"))
      ; nodes = 0

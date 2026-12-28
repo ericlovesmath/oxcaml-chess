@@ -1,6 +1,6 @@
 (library
  (name chess_rules)
- (libraries chess_primitives core expectable ox)
+ (libraries chess_primitives core expectable ox unboxed_datatypes)
  (preprocess
   (pps ppx_jane ppx_ox ppx_with))
  (inline_tests

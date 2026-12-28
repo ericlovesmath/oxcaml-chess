@@ -1,4 +1,6 @@
 open Core
+open Ox
+open Unboxed_datatypes
 open Chess_primitives
 module B = Bitboard
 module D = Bitboard.Direction
@@ -72,7 +74,7 @@ let emit_pawn ~board ~becomes ~delta targets moves =
   let mutable targets = targets in
   while not (B.is_empty targets) do
     let to_ = B.lowest_square targets in
-    let from = Square.unsafe_of_int ((to_ :> int) - delta) in
+    let from = Square.unsafe_offset to_ (-delta) in
     let captured = Board.kind_at board to_ in
     if promoting ~delta to_
     then push_promotions ~captured ~from ~to_ moves
@@ -81,7 +83,7 @@ let emit_pawn ~board ~becomes ~delta targets moves =
   done
 ;;
 
-let emit_pawns ~board ~to_move ~en_passant moves =
+let emit_pawns ~board ~to_move ~(en_passant : (Square.t Option_u.t[@kind bits64])) moves =
   let pawns = Board.piece_board board #{ color = to_move; kind = Pawn } in
   let vacant = B.lnot (Board.occupancy board) in
   let them = Board.color_board board (Piece.Color.flip to_move) in
@@ -92,8 +94,8 @@ let emit_pawns ~board ~to_move ~en_passant moves =
   in
   let in_passing =
     match en_passant with
-    | Null -> B.empty
-    | This square -> B.of_square square
+    | T #(None, _) -> B.empty
+    | T #(Some, square) -> B.of_square square
   in
   (* Destinations *)
   let advanced = B.shift pawns forward in
@@ -168,12 +170,16 @@ let show fen =
   let position = Fen.to_position_exn fen in
   let moves = Movelist.create () in
   generate position ~into:moves;
-  let moves = List.init (Movelist.length moves) ~f:(fun i -> Movelist.get moves i) in
+  let moves =
+    (List.init [@kind bits64])
+      (I64.to_int_trunc (Movelist.length moves))
+      ~f:(fun i -> Movelist.get moves (I64.of_int i))
+  in
   Test_positions.print_side_by_side
     (Board.to_string (Position.board position))
     (Move.diagram ~color:(Position.to_move position) moves);
+  let moves = (List.map [@kind bits64 value_or_null]) moves ~f:Move.san in
   moves
-  |> List.map ~f:Move.san
   |> List.sort ~compare:String.compare
   |> List.cons [%string "%{List.length moves#Int} moves:"]
   |> String.concat ~sep:" "

@@ -1,4 +1,6 @@
 open Core
+open Ox
+open Unboxed_datatypes
 open Chess_primitives
 open Chess_rules
 
@@ -7,7 +9,7 @@ open Chess_rules
 
 type result =
   #{ score : int
-   ; move : Move.t or_null
+   ; move : (Move.t Option_u.t[@kind bits64])
    ; nodes : int
    ; leaves : int
    }
@@ -45,7 +47,7 @@ let improve best move ~child =
   let leaves = best.#leaves + child.#leaves in
   let score = -child.#score in
   if score > best.#score
-  then #{ score; move = This move; nodes; leaves }
+  then #{ score; move = (Option_u.some [@kind bits64]) move; nodes; leaves }
   else #{ best with nodes; leaves }
 ;;
 
@@ -55,15 +57,22 @@ let improve best move ~child =
     holds one for each ply. *)
 let rec negamax (position @ local) node ~movelists =
   if node.#depth = 0
-  then #{ score = node.#score; move = Null; nodes = 1; leaves = 1 }
+  then
+    #{ score = node.#score
+     ; move = (Option_u.none [@kind bits64]) ()
+     ; nodes = 1
+     ; leaves = 1
+     }
   else (
     let moves = Iarray.get movelists node.#ply in
     Movegen.generate position ~into:moves;
     Movelist.sort moves ~score:Move_order.score;
-    let mutable best = #{ score = -inf; move = Null; nodes = 1; leaves = 0 } in
+    let mutable best =
+      #{ score = -inf; move = (Option_u.none [@kind bits64]) (); nodes = 1; leaves = 0 }
+    in
     let mutable bound = node.#alpha in
-    let mutable i = 0 in
-    while bound < node.#beta && i < Movelist.length moves do
+    let mutable i = #0L in
+    while bound < node.#beta && I64.O.(i < Movelist.length moves) do
       let move = Movelist.get moves i in
       if Position.is_legal position move
       then (
@@ -72,12 +81,12 @@ let rec negamax (position @ local) node ~movelists =
         let child = negamax after (child_of node ~bound ~delta) ~movelists in
         best <- improve best move ~child;
         bound <- Int.max bound best.#score);
-      i <- i + 1
+      i <- I64.O.(i + #1L)
     done;
-    match best.#move with
     (* Nothing beat [-inf], so nothing was legal *)
-    | Null -> #{ best with score = terminal position ~ply:node.#ply }
-    | This _ -> best)
+    match best.#move with
+    | T #(None, _) -> #{ best with score = terminal position ~ply:node.#ply }
+    | T #(Some, _) -> best)
 ;;
 
 let search (position @ local) ~depth =
@@ -90,11 +99,11 @@ let search (position @ local) ~depth =
 
 let%expect_test "trivial search tests" =
   let test (case, fen) =
+    let #{ move; _ } = search (Fen.to_position_exn fen) ~depth:4 in
     let move =
-      Fen.to_position_exn fen
-      |> search ~depth:4
-      |> (fun x -> x.#move)
-      |> Or_null.value_map ~default:"none" ~f:Move.san
+      match move with
+      | T #(None, _) -> "none"
+      | T #(Some, move) -> Move.san move
     in
     [%sexp { case : string; fen : string; move : string }]
   in

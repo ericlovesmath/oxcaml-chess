@@ -7,7 +7,7 @@ module Side : sig
   [@@deriving enumerate, equal]
 end
 
-type t = private int
+type t : immediate
 
 (** The rank that a color's king and rooks start on *)
 val home_rank : Piece.Color.t -> int

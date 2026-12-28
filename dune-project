@@ -22,6 +22,7 @@
   (ocaml (>= 5.4))
   core
   ox
+  unboxed_datatypes
   ppx_jane
   ppx_with
   ppx_ox

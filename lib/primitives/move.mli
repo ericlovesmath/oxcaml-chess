@@ -1,8 +1,9 @@
-(** A move, packed into a single immediate
+(** A move, packed into a single unboxed integer
 
-    NOTE: An unboxed record of the components would be more typesafe, and could still be
-    stored in arrays. However, it isn't a [value], so it can't go in an [or_null] or a
-    list, and this immediate representation is much smaller. *)
+    NOTE: An unboxed record of the components would be more typesafe, but each field would
+    take a whole word. *)
+
+open Core
 
 type kind =
   | Normal
@@ -10,7 +11,7 @@ type kind =
   | En_passant
   | Castle
 
-type t : immediate
+type t : bits64 mod everything
 
 (* Field Accesors *)
 
@@ -76,4 +77,4 @@ val san : t -> string
 
     NOTE: [color] is a parameter because a [t] does not record it; the moves are assumed
     to be one side's. *)
-val diagram : color:Piece.Color.t -> t list -> string
+val diagram : color:Piece.Color.t -> (t List.t[@kind bits64]) -> string

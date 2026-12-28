@@ -13,6 +13,11 @@ type t =
    ; occupancy : Bitboard.t
    }
 
+type placed =
+  { piece : Piece.t
+  ; square : Square.t
+  }
+
 let empty =
   #{ pawns = B.empty
    ; knights = B.empty
@@ -97,8 +102,7 @@ let toggle_piece t piece square = toggle t piece (B.of_square square)
 let of_pieces pieces =
   let rec go board = function
     | [] -> board
-    | (color, kind, square) :: rest ->
-      go (toggle_piece board #{ color; kind } square) rest
+    | { piece; square } :: rest -> go (toggle_piece board piece square) rest
   in
   go empty pieces
 ;;
@@ -141,7 +145,8 @@ let start =
   in
   let pawns = List.map back ~f:(fun _ -> Piece.Kind.Pawn) in
   let place (color : Piece.Color.t) rank kinds =
-    List.mapi kinds ~f:(fun file kind -> color, kind, Square.create ~rank ~file)
+    List.mapi kinds ~f:(fun file kind ->
+      { piece = #{ color; kind }; square = Square.create ~rank ~file })
   in
   [ place White 0 back; place White 1 pawns; place Black 6 pawns; place Black 7 back ]
   |> List.concat

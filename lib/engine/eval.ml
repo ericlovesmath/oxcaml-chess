@@ -104,16 +104,16 @@ let tables =
   :]
 ;;
 
-(* [lxor 56] flips the rank to index one for black's eval tables *)
-let table_index (color : Piece.Color.t) (square : Square.t) =
+let table_square (color : Piece.Color.t) square =
   match color with
-  | White -> (square :> int) lxor 56
-  | Black -> (square :> int)
+  | White -> Square.flip_rank square
+  | Black -> square
 ;;
 
 let value_to_owner (piece : Piece.t) square =
   let table = Iarray.unsafe_get tables (Piece.Kind.to_index piece.#kind) in
-  Iarray.unsafe_get table (table_index piece.#color square)
+  let square = table_square piece.#color square in
+  [%addr.imm.unsafe !(table.(Square.to_i64 square))]
 ;;
 
 let sum_squares piece squares =
@@ -164,8 +164,8 @@ let%expect_test "delta vs score check" =
   let row (kind, fen, uci) =
     let position = Fen.to_position_exn fen in
     match Movegen.find position uci with
-    | Null -> failwith [%string "%{uci} is not legal in %{fen}"]
-    | This move ->
+    | T #(None, _) -> failwith [%string "%{uci} is not legal in %{fen}"]
+    | T #(Some, move) ->
       let before = score position in
       let delta = delta position move in
       [%sexp

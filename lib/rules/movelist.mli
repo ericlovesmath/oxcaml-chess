@@ -1,5 +1,7 @@
 (** Reusable array of pseudolegal moves. Search keeps one per ply and refills every node. *)
 
+open Ox
+open Unboxed_datatypes
 open Chess_primitives
 
 type t
@@ -14,15 +16,20 @@ val push : t @ local -> Move.t -> unit
 [@@zero_alloc strict]
 
 (** How many moves were generated *)
-val length : t @ local read -> int
+val length : t @ local read -> i64
 [@@zero_alloc strict]
 
 (** Raises if out of bounds *)
-val get : t @ local read -> int -> Move.t
+val get : t @ local read -> i64 -> Move.t
 [@@zero_alloc strict]
 
-val find : t @ local read -> f:(Move.t -> bool) @ local -> Move.t or_null
+(** The first match *)
+val find
+  :  t @ local read
+  -> f:(Move.t -> bool) @ local
+  -> (Move.t Option_u.t[@kind bits64])
+
 val exists : t @ local read -> f:(Move.t -> bool) @ local -> bool
 
 (** Stable sort in place, with highest [score] first *)
-val sort : t @ local -> score:(Move.t -> int) @ local -> unit
+val sort : t @ local -> score:(Move.t -> i64) @ local -> unit

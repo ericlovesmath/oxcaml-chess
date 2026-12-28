@@ -1,4 +1,5 @@
 open Core
+open Ox
 open Chess_primitives
 
 let aggressor_value (piece : Piece.Kind.t) : int =
@@ -22,12 +23,12 @@ let score move =
     | Null -> 0
     | This kind -> Eval.piece_value kind - Eval.piece_value Pawn
   in
-  capture + promotion
+  I64.of_int (capture + promotion)
 ;;
 
 let%expect_test "move order basic test" =
   let sq = Square.of_string_exn in
-  let moves =
+  let moves : (Move.t List.t[@kind bits64]) =
     [ Move.quiet ~moved:Knight ~from:(sq "g1") ~to_:(sq "f3")
     ; Move.capture ~moved:Queen ~captured:Pawn ~from:(sq "d1") ~to_:(sq "d7")
     ; Move.capture ~moved:Pawn ~captured:Queen ~from:(sq "e4") ~to_:(sq "d5")
@@ -39,9 +40,10 @@ let%expect_test "move order basic test" =
     ]
   in
   moves
-  |> List.sort ~compare:(fun a b -> Int.descending (score a) (score b))
-  |> List.map ~f:(fun move ->
-    [%sexp { move = (Move.san move : string); score = (score move : int) }])
+  |> (List.map [@kind bits64 value_or_null]) ~f:(fun move ->
+    Move.san move, I64.to_int_trunc (score move))
+  |> List.sort ~compare:(Comparable.lift Int.descending ~f:snd)
+  |> List.map ~f:(fun (move, score) -> [%sexp { move : string; score : int }])
   |> Expectable.print;
   [%expect
     {|

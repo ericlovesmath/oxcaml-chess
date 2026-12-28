@@ -1,4 +1,5 @@
 open Core
+open Ox
 open Oxcaml_chess
 
 (* Perft counts the number of legal moves at a given state after a certain depth.
@@ -55,10 +56,10 @@ let record counts move (after @ local) ~movelists =
 let rec walk (position @ local) depth counts ~movelists =
   let moves = Iarray.get movelists depth in
   Movegen.generate position ~into:moves;
-  visit position moves 0 depth counts ~movelists
+  visit position moves #0L depth counts ~movelists
 
 and visit (position @ local) moves i depth counts ~movelists =
-  if i < Movelist.length moves
+  if I64.O.(i < Movelist.length moves)
   then (
     let move = Movelist.get moves i in
     if Position.is_legal position move
@@ -67,7 +68,7 @@ and visit (position @ local) moves i depth counts ~movelists =
       if depth = 1
       then record counts move after ~movelists
       else walk after (depth - 1) counts ~movelists);
-    visit position moves (i + 1) depth counts ~movelists)
+    visit position moves I64.O.(i + #1L) depth counts ~movelists)
 ;;
 
 let table fen ~depths =

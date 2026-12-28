@@ -1,5 +1,6 @@
 (** Complete game state *)
 
+open Unboxed_datatypes
 open Chess_primitives
 
 (* NOTE: Boxed on purpose, with [local] allocations keeping it off the heap. Unboxing it
@@ -15,7 +16,7 @@ val create_exn
   :  board:Board.t
   -> to_move:Piece.Color.t
   -> castling:Castling.t
-  -> en_passant:Square.t or_null
+  -> en_passant:(Square.t Option_u.t[@kind bits64])
   -> halfmove_clock:int
   -> fullmove_number:int
   -> t
@@ -25,7 +26,7 @@ val to_move : t @ local -> Piece.Color.t [@@zero_alloc strict]
 val castling : t @ local -> Castling.t [@@zero_alloc strict]
 
 (** The square a capturing pawn moves to, *not* the square of the pawn it captures *)
-val en_passant : t @ local -> Square.t or_null
+val en_passant : t @ local -> (Square.t Option_u.t[@kind bits64])
 [@@zero_alloc strict]
 
 val halfmove_clock : t @ local -> int [@@zero_alloc strict]

@@ -13,10 +13,15 @@ type t = private
    ; occupancy : Bitboard.t
    }
 
+type placed =
+  { piece : Piece.t
+  ; square : Square.t
+  }
+
 val empty : t
 
 (** Undefined if two pieces share a square *)
-val of_pieces : (Piece.Color.t * Piece.Kind.t * Square.t) list -> t
+val of_pieces : placed list -> t
 
 (** Squares holding a piece of [kind] *)
 val kind_board : t -> Piece.Kind.t -> Bitboard.t

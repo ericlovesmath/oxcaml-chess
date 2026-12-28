@@ -1,12 +1,13 @@
 (* Tests for node efficiency and GC allocations *)
 
 open Core
+open Unboxed_datatypes
 open Oxcaml_chess
 
-let san move =
+let san (move : (Move.t Option_u.t[@kind bits64])) =
   match move with
-  | Null -> "none"
-  | This move -> Move.san move
+  | T #(None, _) -> "none"
+  | T #(Some, move) -> Move.san move
 ;;
 
 (* [Gc.allocated_words] is [major - promoted + minor]. The only words expected are the
