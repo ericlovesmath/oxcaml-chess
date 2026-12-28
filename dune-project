@@ -20,10 +20,11 @@
   "A chess engine built on OxCaml's unboxed types and mode system")
  (depends
   (ocaml (>= 5.4))
-  ocaml_intrinsics_kernel
+  core
+  ox
   ppx_jane
   ppx_with
-  core
+  ppx_ox
   expectable
   expect_test_helpers_core
   core_unix

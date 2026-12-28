@@ -1,10 +1,6 @@
 (library
  (name chess_primitives)
- (libraries
-  core
-  ocaml_intrinsics_kernel
-  stdlib_upstream_compatible
-  expectable)
+ (libraries core ox expectable)
  (preprocess
   (pps ppx_jane))
  (inline_tests

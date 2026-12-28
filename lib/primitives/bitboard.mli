@@ -1,16 +1,13 @@
 (** Unboxed bitboard, representing a set of squares on the board *)
 
-type t = int64_u
+open Ox
+
+type t = i64
 
 val empty : t
-val full : t
 
 (** Bitboard with only [square] set *)
 val of_square : Square.t -> t [@@zero_alloc strict]
-
-(** [of_squares squares] is the set of the listed squares *)
-val of_squares : Square.t list -> t
-[@@zero_alloc strict]
 
 (** Checks if [square] is set in bitboard [t] *)
 val mem : t -> Square.t -> bool
@@ -18,10 +15,6 @@ val mem : t -> Square.t -> bool
 
 (** Sets bit [square] on bitboard [t] *)
 val set : t -> Square.t -> t [@@zero_alloc strict]
-
-(** Unsets bit [square] on bitboard [t] *)
-val unset : t -> Square.t -> t
-[@@zero_alloc strict]
 
 (** Intersection *)
 val ( land ) : t -> t -> t [@@zero_alloc strict]
