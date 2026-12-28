@@ -10,7 +10,18 @@ let equal a b = a = b
 let all = List.init 64 ~f:unsafe_of_int
 let file_char t = Char.of_int_exn (Char.to_int 'a' + file t)
 let to_string t = [%string "%{file_char t#Char}%{rank t + 1#Int}"]
-let of_string s = List.find all ~f:(fun sq -> String.equal (to_string sq) s)
+
+let of_string s =
+  if String.length s <> 2
+  then None
+  else (
+    match s.[0], s.[1] with
+    | ('a' .. 'h' as file), ('1' .. '8' as rank) ->
+      let file = Char.to_int file - Char.to_int 'a' in
+      let rank = Char.to_int rank - Char.to_int '1' in
+      Some (create ~rank ~file)
+    | _ -> None)
+;;
 
 let of_string_exn s =
   match of_string s with
