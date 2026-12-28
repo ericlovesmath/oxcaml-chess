@@ -15,6 +15,9 @@ type t = private
 
 val empty : t
 
+(** Undefined if two pieces share a square *)
+val of_pieces : (Piece.Color.t * Piece.Kind.t * Square.t) list -> t
+
 (** Squares holding a piece of [kind] *)
 val kind_board : t -> Piece.Kind.t -> Bitboard.t
 [@@zero_alloc strict]

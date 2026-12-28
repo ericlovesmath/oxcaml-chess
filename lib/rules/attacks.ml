@@ -70,20 +70,13 @@ let in_check board color =
 
 (* For testing *)
 let board_of pieces =
-  let add board piece =
+  List.map pieces ~f:(fun piece ->
     let letter = piece.[0] in
     let color = if Char.is_uppercase letter then Piece.Color.White else Black in
     let kind = Option.value_exn (Piece.Kind.of_char letter) in
-    Board.toggle_piece
-      board
-      #{ color; kind }
-      (Square.of_string_exn (String.drop_prefix piece 1))
-  in
-  let rec go board = function
-    | [] -> board
-    | piece :: rest -> go (add board piece) rest
-  in
-  go Board.empty pieces
+    let square = Square.of_string_exn (String.drop_prefix piece 1) in
+    color, kind, square)
+  |> Board.of_pieces
 ;;
 
 let show pieces color =

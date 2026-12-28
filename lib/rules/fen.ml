@@ -33,11 +33,10 @@ let expand_rank field =
 ;;
 
 let to_board_exn s =
-  (* TODO: Use some kind of layout polymorphism so I don't have to rewrite all these *)
   let fields = String.split s ~on:'/' in
   let ranks = List.length fields in
   if ranks <> 8 then fail [%string "expected eight ranks, got %{ranks#Int}"];
-  let placements =
+  let pieces =
     List.concat_mapi fields ~f:(fun i field ->
       let rank = 7 - i in
       let files = expand_rank field in
@@ -46,12 +45,7 @@ let to_board_exn s =
       List.filter_mapi files ~f:(fun file ->
         Option.map ~f:(fun (color, kind) -> color, kind, Square.create ~rank ~file)))
   in
-  let rec place board = function
-    | [] -> board
-    | (color, kind, square) :: rest ->
-      place (Board.toggle_piece board #{ color; kind } square) rest
-  in
-  let board = place Board.empty placements in
+  let board = Board.of_pieces pieces in
   Board.invariant board;
   board
 ;;

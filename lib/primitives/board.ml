@@ -95,6 +95,16 @@ let toggle t (piece : Piece.t) mask =
 ;;
 
 let toggle_piece t piece square = toggle t piece (B.of_square square)
+
+let of_pieces pieces =
+  let rec go board = function
+    | [] -> board
+    | (color, kind, square) :: rest ->
+      go (toggle_piece board #{ color; kind } square) rest
+  in
+  go empty pieces
+;;
+
 let move_piece t piece ~from ~to_ = toggle t piece B.(of_square from lor of_square to_)
 
 let all_kinds t =
@@ -128,23 +138,16 @@ let char_at t square =
 let to_string t = String.concat_lines (Square.diagram ~f:(char_at t))
 
 let start =
-  let back_rank =
-    [| Piece.Kind.Rook; Knight; Bishop; Queen; King; Bishop; Knight; Rook |]
+  let back : Piece.Kind.t list =
+    [ Rook; Knight; Bishop; Queen; King; Bishop; Knight; Rook ]
   in
-  let rec go board file =
-    if file = 8
-    then board
-    else (
-      let put board color kind rank =
-        toggle_piece board #{ color; kind } (Square.create ~rank ~file)
-      in
-      let board = put board White back_rank.(file) 0 in
-      let board = put board White Pawn 1 in
-      let board = put board Black Pawn 6 in
-      let board = put board Black back_rank.(file) 7 in
-      go board (file + 1))
+  let pawns = List.map back ~f:(fun _ -> Piece.Kind.Pawn) in
+  let place (color : Piece.Color.t) rank kinds =
+    List.mapi kinds ~f:(fun file kind -> color, kind, Square.create ~rank ~file)
   in
-  go empty 0
+  [ place White 0 back; place White 1 pawns; place Black 6 pawns; place Black 7 back ]
+  |> List.concat
+  |> of_pieces
 ;;
 
 let sq = Square.of_string_exn
