@@ -24,8 +24,9 @@ let fullmove_number (t @ local) = t.fullmove_number
    because of (what I assume to be) branch prediction failures, since the filter is almost
    always just showing unattacked positions. Measured no performance loss, not worth. *)
 
-(** [occupancy] is not taken from [board], so that [is_legal] can look past a move *)
-let attackers_to board ~occupancy square ~by =
+(** [occupancy] is not taken from [t], so that [is_legal] can look past a move *)
+let attackers_to (t @ local) ~occupancy square ~by =
+  let board = t.board in
   let[@inline] kind_board kind = Board.kind_board board kind in
   let open Bitboard in
   let diagonal = kind_board Bishop lor kind_board Queen in
@@ -43,15 +44,12 @@ let attackers_to board ~occupancy square ~by =
   attackers land Board.color_board board by
 ;;
 
-let attacked_by board square ~by =
-  let occupancy = Board.occupancy board in
-  not (Bitboard.is_empty (attackers_to board ~occupancy square ~by))
+let attacked_by (t @ local) square ~by =
+  let occupancy = Board.occupancy t.board in
+  not (Bitboard.is_empty (attackers_to t ~occupancy square ~by))
 ;;
 
-let is_attacked (t @ local) square =
-  attacked_by t.board square ~by:(Piece.Color.flip t.to_move)
-;;
-
+let is_attacked (t @ local) square = attacked_by t square ~by:(Piece.Color.flip t.to_move)
 let in_check (t @ local) = is_attacked t (Board.king_square t.board t.to_move)
 
 let is_legal (t @ local) move =
@@ -66,7 +64,7 @@ let is_legal (t @ local) move =
     | King -> to_
     | Pawn | Knight | Bishop | Rook | Queen -> Board.king_square t.board t.to_move
   in
-  let attackers = attackers_to t.board ~occupancy king ~by:(Piece.Color.flip t.to_move) in
+  let attackers = attackers_to t ~occupancy king ~by:(Piece.Color.flip t.to_move) in
   (* The board still holds the captured piece *)
   Bitboard.(is_empty (attackers - captured))
 ;;
@@ -126,7 +124,7 @@ let invariant (t @ local) =
   then fail "a pawn is on rank 1 or rank 8";
   if t.halfmove_clock < 0 then fail "halfmove clock is negative";
   if t.fullmove_number < 1 then fail "fullmove number is below 1";
-  if attacked_by board (Board.king_square board (Piece.Color.flip to_move)) ~by:to_move
+  if attacked_by t (Board.king_square board (Piece.Color.flip to_move)) ~by:to_move
   then fail "the side that just moved left its king in check";
   if not (Bitboard.is_empty t.en_passant)
   then check_en_passant board to_move (Bitboard.lowest_square t.en_passant);

@@ -5,19 +5,18 @@ open I64.O
 module B = Bitboard
 module D = Bitboard.Direction
 
-(** NOTE: One loop over the destinations rather than separate quiet and capture passes *)
-let emit_targets ~board ~moved ~from targets moves =
-  let mutable targets = targets in
-  while not (B.is_empty targets) do
-    let to_ = B.lowest_square targets in
-    let move =
-      match Board.kind_at board to_ with
-      | Null -> Move.quiet ~moved ~from ~to_
-      | This captured -> Move.capture ~moved ~captured ~from ~to_
-    in
-    Movelist.push moves move;
-    targets <- B.remove_lowest targets
+let[@inline] iter squares ~(f @ local) =
+  let mutable squares = squares in
+  while not (B.is_empty squares) do
+    f (B.lowest_square squares);
+    squares <- B.remove_lowest squares
   done
+;;
+
+let[@inline] step board ~moved ~from ~to_ =
+  match Board.kind_at board to_ with
+  | Null -> Move.quiet ~moved ~from ~to_
+  | This captured -> Move.capture ~moved ~captured ~from ~to_
 ;;
 
 (* TODO: [Pawn] is unreachable, probably should handle that properly... *)
@@ -31,58 +30,27 @@ let attacks_of ~occupancy ~kind square =
   | Pawn -> B.empty
 ;;
 
-let emit_kind ~board ~to_move ~kind moves =
-  let mutable pieces = Board.piece_board board #{ color = to_move; kind } in
-  while not (B.is_empty pieces) do
-    let from = B.lowest_square pieces in
-    let attacks = attacks_of ~occupancy:(Board.occupancy board) ~kind from in
-    let targets = B.(attacks - Board.color_board board to_move) in
-    emit_targets ~board ~moved:kind ~from targets moves;
-    pieces <- B.remove_lowest pieces
-  done
-;;
-
-(** Trying Queen promotion first because... that seems reasonably better *)
-let push_promotions ~captured ~from ~to_ moves =
-  Movelist.push moves (Move.promote ~to_kind:Queen ~captured ~from ~to_);
-  Movelist.push moves (Move.promote ~to_kind:Rook ~captured ~from ~to_);
-  Movelist.push moves (Move.promote ~to_kind:Bishop ~captured ~from ~to_);
-  Movelist.push moves (Move.promote ~to_kind:Knight ~captured ~from ~to_)
-;;
-
-(* What a pawn's destination becomes *)
-type pawn_becomes =
-  | Step
-  | Double
-  | Passing
-
-let pawn_move ~becomes ~captured ~from ~to_ =
-  match becomes with
-  | Step ->
-    (match captured with
-     | Null -> Move.quiet ~moved:Pawn ~from ~to_
-     | This captured -> Move.capture ~moved:Pawn ~captured ~from ~to_)
-  | Double -> Move.double_push ~from
-  | Passing -> Move.en_passant ~from ~to_
+let emit_kind (position @ local) kind (moves @ local) =
+  let board = Position.board position in
+  let to_move = Position.to_move position in
+  let occupancy = Board.occupancy board in
+  let us = Board.color_board board to_move in
+  iter
+    (Board.piece_board board #{ color = to_move; kind })
+    ~f:(fun from ->
+      iter
+        B.(attacks_of ~occupancy ~kind from - us)
+        ~f:(fun to_ -> Movelist.push moves (step board ~moved:kind ~from ~to_)) [@nontail])
+  [@nontail]
 ;;
 
 (* A pawn never moves backwards, so reaching either back rank is a promotion *)
 let back_ranks = B.(rank_mask 0 lor rank_mask 7)
 
-let emit_pawn ~board ~becomes ~delta targets moves =
-  let mutable targets = targets in
-  while not (B.is_empty targets) do
-    let to_ = B.lowest_square targets in
-    let from = Square.unsafe_offset to_ (-delta) in
-    let captured = Board.kind_at board to_ in
-    if B.mem back_ranks to_
-    then push_promotions ~captured ~from ~to_ moves
-    else Movelist.push moves (pawn_move ~becomes ~captured ~from ~to_);
-    targets <- B.remove_lowest targets
-  done
-;;
-
-let emit_pawns ~board ~to_move ~en_passant moves =
+let emit_pawns (position @ local) (moves @ local) =
+  let board = Position.board position in
+  let to_move = Position.to_move position in
+  let en_passant = Position.en_passant position in
   let pawns = Board.piece_board board #{ color = to_move; kind = Pawn } in
   let vacant = B.lnot (Board.occupancy board) in
   let them = Board.color_board board (Piece.Color.flip to_move) in
@@ -100,15 +68,38 @@ let emit_pawns ~board ~to_move ~en_passant moves =
   let pushed = B.(advanced land vacant) in
   let pushed_twice = B.(shift (pushed land rank_mask staging) forward land vacant) in
   (* Step back to each origin *)
-  let step = D.delta forward in
-  let east_step = step + D.delta D.East
-  and west_step = step + D.delta D.West in
-  emit_pawn ~board ~becomes:Step ~delta:step pushed moves;
-  emit_pawn ~board ~becomes:Double ~delta:(step * #2L) pushed_twice moves;
-  emit_pawn ~board ~becomes:Step ~delta:east_step B.(east land them) moves;
-  emit_pawn ~board ~becomes:Step ~delta:west_step B.(west land them) moves;
-  emit_pawn ~board ~becomes:Passing ~delta:east_step B.(east land en_passant) moves;
-  emit_pawn ~board ~becomes:Passing ~delta:west_step B.(west land en_passant) moves
+  let ahead = D.delta forward in
+  let ahead_east = ahead + D.delta D.East
+  and ahead_west = ahead + D.delta D.West in
+  let advance delta to_ =
+    let from = Square.unsafe_offset to_ (-delta) in
+    if B.mem back_ranks to_
+    then (
+      let captured = Board.kind_at board to_ in
+      let promote to_kind =
+        Movelist.push moves (Move.promote ~to_kind ~captured ~from ~to_)
+      in
+      (* Trying Queen promotion first because... that seems reasonably better *)
+      promote Queen;
+      promote Rook;
+      promote Bishop;
+      promote Knight [@nontail])
+    else Movelist.push moves (step board ~moved:Pawn ~from ~to_)
+  in
+  let double_push to_ =
+    Movelist.push
+      moves
+      (Move.double_push ~from:(Square.unsafe_offset to_ (-(ahead * #2L))))
+  in
+  let pass delta to_ =
+    Movelist.push moves (Move.en_passant ~from:(Square.unsafe_offset to_ (-delta)) ~to_)
+  in
+  iter pushed ~f:(fun to_ -> advance ahead to_);
+  iter pushed_twice ~f:double_push;
+  iter B.(east land them) ~f:(fun to_ -> advance ahead_east to_);
+  iter B.(west land them) ~f:(fun to_ -> advance ahead_west to_);
+  iter B.(east land en_passant) ~f:(fun to_ -> pass ahead_east to_);
+  iter B.(west land en_passant) ~f:(fun to_ -> pass ahead_west to_) [@nontail]
 ;;
 
 let rec none_attacked (position @ local) squares =
@@ -140,16 +131,13 @@ let emit_castle (position @ local) ~side moves =
 
 (* TODO: Generate legally, not pseudolegally, which would be faster... *)
 let generate position ~into:moves =
-  let board = Position.board position in
-  let to_move = Position.to_move position in
-  let en_passant = Position.en_passant position in
   Movelist.clear moves;
-  emit_pawns ~board ~to_move ~en_passant moves;
-  emit_kind ~board ~to_move ~kind:Knight moves;
-  emit_kind ~board ~to_move ~kind:Bishop moves;
-  emit_kind ~board ~to_move ~kind:Rook moves;
-  emit_kind ~board ~to_move ~kind:Queen moves;
-  emit_kind ~board ~to_move ~kind:King moves;
+  emit_pawns position moves;
+  emit_kind position Knight moves;
+  emit_kind position Bishop moves;
+  emit_kind position Rook moves;
+  emit_kind position Queen moves;
+  emit_kind position King moves;
   emit_castle position ~side:Kingside moves;
   emit_castle position ~side:Queenside moves
 ;;
