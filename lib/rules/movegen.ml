@@ -4,9 +4,9 @@ module B = Bitboard
 module D = Bitboard.Direction
 
 (** NOTE: One loop over the destinations rather than separate quiet and capture passes *)
-let rec emit_targets ~board ~moved ~from targets moves =
-  if not (B.is_empty targets)
-  then (
+let emit_targets ~board ~moved ~from targets moves =
+  let mutable targets = targets in
+  while not (B.is_empty targets) do
     let to_ = B.lowest_square targets in
     let move =
       match Board.kind_at board to_ with
@@ -14,7 +14,8 @@ let rec emit_targets ~board ~moved ~from targets moves =
       | This captured -> Move.capture ~moved ~captured ~from ~to_
     in
     Movelist.push moves move;
-    emit_targets ~board ~moved ~from (B.remove_lowest targets) moves)
+    targets <- B.remove_lowest targets
+  done
 ;;
 
 (* TODO: [Pawn] is unreachable, probably should handle that properly... *)
@@ -28,19 +29,15 @@ let attacks_of ~occupancy ~kind square =
   | Pawn -> B.empty
 ;;
 
-let rec emit_pieces ~board ~to_move ~kind pieces moves =
-  if not (B.is_empty pieces)
-  then (
+let emit_kind ~board ~to_move ~kind moves =
+  let mutable pieces = Board.piece_board board #{ color = to_move; kind } in
+  while not (B.is_empty pieces) do
     let from = B.lowest_square pieces in
     let attacks = attacks_of ~occupancy:(Board.occupancy board) ~kind from in
     let targets = B.(attacks - Board.color_board board to_move) in
     emit_targets ~board ~moved:kind ~from targets moves;
-    emit_pieces ~board ~to_move ~kind (B.remove_lowest pieces) moves)
-;;
-
-let emit_kind ~board ~to_move ~kind moves =
-  let pieces = Board.piece_board board #{ color = to_move; kind } in
-  emit_pieces ~board ~to_move ~kind pieces moves
+    pieces <- B.remove_lowest pieces
+  done
 ;;
 
 (** Trying Queen promotion first because... that seems reasonably better *)
@@ -71,16 +68,17 @@ let pawn_move ~becomes ~captured ~from ~to_ =
    rank follows from the direction of travel and need not be passed around. *)
 let promoting ~delta to_ = Square.rank to_ = if delta > 0 then 7 else 0
 
-let rec emit_pawn ~board ~becomes ~delta targets moves =
-  if not (B.is_empty targets)
-  then (
+let emit_pawn ~board ~becomes ~delta targets moves =
+  let mutable targets = targets in
+  while not (B.is_empty targets) do
     let to_ = B.lowest_square targets in
     let from = Square.unsafe_of_int ((to_ :> int) - delta) in
     let captured = Board.kind_at board to_ in
     if promoting ~delta to_
     then push_promotions ~captured ~from ~to_ moves
     else Movelist.push moves (pawn_move ~becomes ~captured ~from ~to_);
-    emit_pawn ~board ~becomes ~delta (B.remove_lowest targets) moves)
+    targets <- B.remove_lowest targets
+  done
 ;;
 
 let emit_pawns ~board ~to_move ~en_passant moves =

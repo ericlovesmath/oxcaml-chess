@@ -4,15 +4,13 @@ module B = Bitboard
 
 (** Steps outward until board ends *)
 let walk square direction =
-  (* NOTE: [@inline] is here to let the optimizer turn this into a loop to avoid closures *)
-  let[@inline] rec go b acc =
-    if B.is_empty b
-    then acc
-    else (
-      let b = B.shift b direction in
-      go b B.(acc lor b))
-  in
-  go (B.of_square square) B.empty
+  let mutable b = B.of_square square in
+  let mutable acc = B.empty in
+  while not (B.is_empty b) do
+    b <- B.shift b direction;
+    acc <- B.(acc lor b)
+  done;
+  acc
 ;;
 
 let table direction =

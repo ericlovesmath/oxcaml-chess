@@ -57,29 +57,24 @@ let rec negamax (position @ local) node =
   then #{ score = node.#score; move = Null; nodes = 1; leaves = 1 }
   else (
     let moves = Movelist.sorted (Movegen.generate position) ~score:Move_order.score in
-    let start = #{ score = -inf; move = Null; nodes = 1; leaves = 0 } in
-    let best = best_move position moves node ~i:0 start in
+    let mutable best = #{ score = -inf; move = Null; nodes = 1; leaves = 0 } in
+    let mutable bound = node.#alpha in
+    let mutable i = 0 in
+    while bound < node.#beta && i < Movelist.length moves do
+      let move = Movelist.get moves i in
+      let after = (Position.make_move [@alloc stack]) position move in
+      if not (Position.mover_in_check after)
+      then (
+        let delta = Eval.delta position move in
+        let child = negamax after (child_of node ~bound ~delta) in
+        best <- improve best move ~child;
+        bound <- Int.max bound best.#score);
+      i <- i + 1
+    done;
     match best.#move with
     (* Nothing beat [-inf], so nothing was legal *)
     | Null -> #{ best with score = terminal position ~ply:node.#ply }
     | This _ -> best)
-
-and best_move (position @ local) moves node ~i best =
-  let bound = Int.max best.#score node.#alpha in
-  if bound >= node.#beta || i >= Movelist.length moves
-  then best
-  else (
-    let move = Movelist.get moves i in
-    let after = (Position.make_move [@alloc stack]) position move in
-    let best =
-      if Position.mover_in_check after
-      then best
-      else (
-        let delta = Eval.delta position move in
-        let child = negamax after (child_of node ~bound ~delta) in
-        improve best move ~child)
-    in
-    best_move position moves node ~i:(i + 1) best)
 ;;
 
 let search (position @ local) ~depth =

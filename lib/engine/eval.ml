@@ -116,24 +116,22 @@ let value_to_owner (piece : Piece.t) square =
   Iarray.unsafe_get table (table_index piece.#color square)
 ;;
 
-let rec sum_squares piece squares acc =
-  if B.is_empty squares
-  then acc
-  else (
-    let square = B.lowest_square squares in
-    sum_squares piece (B.remove_lowest squares) (acc + value_to_owner piece square))
+let sum_squares piece squares =
+  let mutable squares = squares in
+  let mutable total = 0 in
+  while not (B.is_empty squares) do
+    total <- total + value_to_owner piece (B.lowest_square squares);
+    squares <- B.remove_lowest squares
+  done;
+  total
 ;;
 
-(* TODO: Probably [Ox.Slice] over an array at some point instead of doing this *)
-let rec sum_kinds board color kinds acc =
-  match kinds with
-  | [] -> acc
-  | kind :: rest ->
+let sum_pieces board color =
+  List.sum (module Int) Piece.Kind.all ~f:(fun kind ->
     let piece : Piece.t = #{ color; kind } in
-    sum_kinds board color rest (acc + sum_squares piece (Board.piece_board board piece) 0)
+    sum_squares piece (Board.piece_board board piece))
+  [@nontail]
 ;;
-
-let sum_pieces board color = sum_kinds board color Piece.Kind.all 0
 
 let score (position @ local) =
   let board = Position.board position in
