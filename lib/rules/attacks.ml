@@ -95,10 +95,7 @@ let show pieces color =
       ~f:(fun acc square ->
         if is_attacked board square ~by:color then B.set acc square else acc)
   in
-  List.iter2_exn
-    (String.split_lines (Board.to_string board))
-    (String.split_lines (B.to_string attacked))
-    ~f:(printf "  %-17s   %s\n");
+  Test_positions.print_side_by_side (Board.to_string board) (B.to_string attacked);
   printf "\n"
 ;;
 

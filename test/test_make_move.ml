@@ -17,18 +17,15 @@ let apply before move = exclave_
 
 (* Before and after, side by side *)
 let show fen move =
-  let rows board fen =
-    String.split_lines (Board.to_string board)
-    @ [ String.split fen ~on:' ' |> List.tl_exn |> String.concat ~sep:" " ]
+  let draw position fen =
+    let fields = String.split fen ~on:' ' |> List.tl_exn |> String.concat ~sep:" " in
+    [%string "%{Position.board position#Board}%{fields}"]
   in
   let before = Fen.to_position_exn fen in
   let after = apply before move in
   Position.invariant after;
   printf "%s\n" (Move.to_string move);
-  List.iter2_exn
-    (rows (Position.board before) fen)
-    (rows (Position.board after) (Fen.of_position after))
-    ~f:(printf "  %-17s   %s\n");
+  Test_positions.print_side_by_side (draw before fen) (draw after (Fen.of_position after));
   printf "\n"
 ;;
 

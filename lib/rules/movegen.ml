@@ -181,10 +181,9 @@ let to_list (moves @ local) =
 let show fen =
   let position = Fen.to_position_exn fen in
   let moves = to_list (generate position) in
-  List.iter2_exn
-    (String.split_lines (Board.to_string (Position.board position)))
-    (String.split_lines (Move.diagram ~color:(Position.to_move position) moves))
-    ~f:(printf "  %-17s   %s\n");
+  Test_positions.print_side_by_side
+    (Board.to_string (Position.board position))
+    (Move.diagram ~color:(Position.to_move position) moves);
   moves
   |> List.map ~f:Move.san
   |> List.sort ~compare:String.compare
