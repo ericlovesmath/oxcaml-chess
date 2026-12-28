@@ -13,14 +13,18 @@ An experiment writing a chess engine in [OxCaml](https://oxcaml.org/).
 
 ## Running Locally
 
+With Nix, `nix develop` gives all that is needed.
+
+Otherwise, with opam:
+
 ```bash
 # Installing OxCaml
 opam repository add ox git+https://github.com/oxcaml/opam-repository.git --dont-select
-opam switch create oxcaml-chess --repos ox,default ocaml-variants.5.2.0+ox
+opam switch create oxcaml-chess --repos ox,default ocaml-variants.5.4.0+ox
 eval $(opam env --switch=oxcaml-chess)
 opam install . --deps-only --with-test --with-dev-setup
 
-# Building
+# Build and Test
 dune build --profile release
 dune runtest
 ```
