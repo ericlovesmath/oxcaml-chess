@@ -1,6 +1,8 @@
 open Core
+open Ox
 open Chess_primitives
 open Chess_rules
+open I64.O
 module B = Bitboard
 
 [@@@ocamlformat "disable"]
@@ -82,17 +84,20 @@ let king_table =
 ;;
 [@@@ocamlformat "enable"]
 
-let piece_value (piece : Piece.Kind.t) : int =
+let piece_value (piece : Piece.Kind.t) =
   match piece with
-  | Pawn -> 100
-  | Knight -> 300
-  | Bishop -> 330
-  | Rook -> 500
-  | Queen -> 900
-  | King -> 2000 (* The two kings cancel so the value is arbitrarily large *)
+  | Pawn -> #100L
+  | Knight -> #300L
+  | Bishop -> #330L
+  | Rook -> #500L
+  | Queen -> #900L
+  | King -> #2000L (* The two kings cancel so the value is arbitrarily large *)
 ;;
 
-let with_value piece table = Iarray.map table ~f:(fun v -> piece_value piece + v)
+let with_value kind table =
+  (Iarray.init [@kind bits64]) (Iarray.length table) ~f:(fun i ->
+    piece_value kind + I64.of_int (Iarray.get table i))
+;;
 
 let tables =
   [: with_value Pawn pawn_table
@@ -104,33 +109,34 @@ let tables =
   :]
 ;;
 
-let table_square (color : Piece.Color.t) square =
-  match color with
-  | White -> Square.flip_rank square
-  | Black -> square
-;;
+let table kind = Iarray.unsafe_get tables (I64.to_int_trunc (Piece.Kind.to_index kind))
 
-let value_to_owner (piece : Piece.t) square =
-  let table = Iarray.unsafe_get tables (Piece.Kind.to_index piece.#kind) in
-  let square = table_square piece.#color square in
+(** Value to its owner of a [color] piece on [square] *)
+let[@inline] value table (color : Piece.Color.t) square =
+  let square =
+    match color with
+    | White -> Square.flip_rank square
+    | Black -> square
+  in
   [%addr.imm.unsafe !(table.(Square.to_i64 square))]
 ;;
 
-let sum_squares piece squares =
+let sum_squares color kind squares =
+  let table = table kind in
   let mutable squares = squares in
-  let mutable total = 0 in
+  let mutable total = #0L in
   while not (B.is_empty squares) do
-    total <- total + value_to_owner piece (B.lowest_square squares);
+    total <- total + value table color (B.lowest_square squares);
     squares <- B.remove_lowest squares
   done;
   total
 ;;
 
 let sum_pieces board color =
-  List.sum (module Int) Piece.Kind.all ~f:(fun kind ->
-    let piece : Piece.t = #{ color; kind } in
-    sum_squares piece (Board.piece_board board piece))
-  [@nontail]
+  let[@inline] sum kind =
+    sum_squares color kind (Board.piece_board board #{ color; kind })
+  in
+  sum Pawn + sum Knight + sum Bishop + sum Rook + sum Queen + sum King
 ;;
 
 let score (position @ local) =
@@ -145,17 +151,16 @@ let delta (position @ local) move =
   let arrived = Or_null.value (Move.promotion move) ~default:moved in
   let taken =
     match Move.captured move with
-    | Null -> 0
-    | This kind ->
-      value_to_owner #{ color = Piece.Color.flip color; kind } (Move.captured_square move)
+    | Null -> #0L
+    | This kind -> value (table kind) (Piece.Color.flip color) (Move.captured_square move)
   in
-  let[@inline] ours kind square = value_to_owner #{ color; kind } square in
+  let[@inline] ours kind square = value (table kind) color square in
   let rook =
     match Move.kind move with
     | Castle ->
       let #(rook_from, rook_to) = Move.castle_rook move in
       ours Rook rook_to - ours Rook rook_from
-    | Normal | Double_push | En_passant -> 0
+    | Normal | Double_push | En_passant -> #0L
   in
   ours arrived (Move.to_ move) - ours moved (Move.from move) + taken + rook
 ;;
@@ -171,9 +176,9 @@ let%expect_test "delta vs score check" =
       [%sexp
         { kind : string
         ; move = (Move.san move : string)
-        ; before : int
-        ; delta : int
-        ; after = (-(before + delta) : int)
+        ; before : I64.t
+        ; delta : I64.t
+        ; after = (-(before + delta) : I64.t)
         }]
   in
   Test_positions.

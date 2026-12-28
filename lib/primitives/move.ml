@@ -1,5 +1,6 @@
 open Core
 open Ox
+open I64.O
 
 type kind =
   | Normal
@@ -17,31 +18,31 @@ let moved_shift = 12
 let captured_shift = 15
 let promotion_shift = 18
 let kind_shift = 21
-let absent = 6
+let absent = #6L
 
 let index_of_move_kind = function
-  | Normal -> 0
-  | Double_push -> 1
-  | En_passant -> 2
-  | Castle -> 3
+  | Normal -> #0L
+  | Double_push -> #1L
+  | En_passant -> #2L
+  | Castle -> #3L
 ;;
 
 let move_kind_of_index = function
-  | 0 -> Normal
-  | 1 -> Double_push
-  | 2 -> En_passant
+  | #0L -> Normal
+  | #1L -> Double_push
+  | #2L -> En_passant
   | _ -> Castle
 ;;
 
 (* Field Accessors *)
 
-let field t shift ~mask = I64.O.((t lsr shift) land mask)
+let field t shift ~mask = (t lsr shift) land mask
 let from t = Square.unsafe_of_i64 (field t 0 ~mask:#0x3FL)
 let to_ t = Square.unsafe_of_i64 (field t to_shift ~mask:#0x3FL)
-let kind t = move_kind_of_index (I64.to_int_trunc (field t kind_shift ~mask:#0x3L))
+let kind t = move_kind_of_index (field t kind_shift ~mask:#0x3L)
 
 (** The three bits at [shift], holds piece kind or [absent] *)
-let kind_index t shift = I64.to_int_trunc (field t shift ~mask:#0x7L)
+let kind_index t shift = field t shift ~mask:#0x7L
 
 let moved t = Piece.Kind.unsafe_of_index (kind_index t moved_shift)
 
@@ -61,7 +62,9 @@ let captured_square t =
 
 (** Which way the king went on castle *)
 let castle_side t : Castling.Side.t =
-  if Square.file (to_ t) = 6 then Kingside else Queenside
+  match Square.file (to_ t) with
+  | 6 -> Kingside
+  | _ -> Queenside
 ;;
 
 let castle_rook t =
@@ -78,14 +81,12 @@ let[@inline] index_of_piece = function
 ;;
 
 let[@inline] create ~from ~to_ ~moved ~captured ~promotion ~kind =
-  let open I64.O in
-  let[@inline] at shift index = I64.of_int index lsl shift in
   Square.to_i64 from
   lor (Square.to_i64 to_ lsl to_shift)
-  lor at moved_shift (Piece.Kind.to_index moved)
-  lor at captured_shift (index_of_piece captured)
-  lor at promotion_shift (index_of_piece promotion)
-  lor at kind_shift (index_of_move_kind kind)
+  lor (Piece.Kind.to_index moved lsl moved_shift)
+  lor (index_of_piece captured lsl captured_shift)
+  lor (index_of_piece promotion lsl promotion_shift)
+  lor (index_of_move_kind kind lsl kind_shift)
 ;;
 
 (* Constructors *)
@@ -99,7 +100,11 @@ let[@inline] capture ~moved ~captured ~from ~to_ =
 ;;
 
 let double_push ~from =
-  let rank = if Square.rank from = 1 then 3 else 4 in
+  let rank =
+    match Square.rank from with
+    | 1 -> 3
+    | _ -> 4
+  in
   let to_ = Square.create ~rank ~file:(Square.file from) in
   create ~from ~to_ ~moved:Pawn ~captured:Null ~promotion:Null ~kind:Double_push
 ;;

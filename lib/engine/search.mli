@@ -1,13 +1,14 @@
+open Ox
 open Unboxed_datatypes
 open Chess_primitives
 open Chess_rules
 
 (** Search result *)
 type result =
-  #{ score : int (** Centipawns, positive for the side to move *)
+  #{ score : i64 (** Centipawns, positive for the side to move *)
    ; move : (Move.t Option_u.t[@kind bits64]) (** [None] on checkmate or stalemate *)
-   ; nodes : int (** Positions visited (including leaves) *)
-   ; leaves : int (** Leaf positions in search tree *)
+   ; nodes : i64 (** Positions visited (including leaves) *)
+   ; leaves : i64 (** Leaf positions in search tree *)
    }
 
 (** Choosing a move for the side to move *)

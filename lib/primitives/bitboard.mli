@@ -2,7 +2,7 @@
 
 open Ox
 
-type t = i64
+type t : bits64 mod everything
 
 val empty : t
 
@@ -35,7 +35,7 @@ val equal : t -> t -> bool [@@zero_alloc strict]
 val is_empty : t -> bool [@@zero_alloc strict]
 
 (** Number of squares in board ([popcnt]) *)
-val count : t -> int [@@zero_alloc strict]
+val count : t -> i64 [@@zero_alloc strict]
 
 (** Member nearest to a1 (least significant bit), does not check empty *)
 val lowest_square : t -> Square.t
@@ -70,7 +70,7 @@ module Direction : sig
   [@@deriving enumerate]
 
   (** The square-index change [shift] makes in this direction *)
-  val delta : t -> int
+  val delta : t -> i64
   [@@zero_alloc strict]
 
   (** The way a pawn of this color pushes *)

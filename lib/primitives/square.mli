@@ -29,7 +29,7 @@ val unsafe_of_i64 : i64 -> t [@@zero_alloc strict]
 val to_i64 : t -> i64 [@@zero_alloc strict]
 
 (** Moves by a [Bitboard.Direction.delta] *)
-val unsafe_offset : t -> int -> t
+val unsafe_offset : t -> i64 -> t
 [@@zero_alloc strict]
 
 (** The letter of the file, ['a'] to ['h'] *)

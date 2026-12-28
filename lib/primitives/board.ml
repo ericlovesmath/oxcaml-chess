@@ -1,4 +1,5 @@
 open Core
+open Ox
 module B = Bitboard
 
 type t =
@@ -114,7 +115,14 @@ let all_kinds t =
 ;;
 
 let kind_count t =
-  List.sum (module Int) Piece.Kind.all ~f:(fun kind -> B.count (kind_board t kind))
+  let count = B.count in
+  I64.O.(
+    count t.#pawns
+    + count t.#knights
+    + count t.#bishops
+    + count t.#rooks
+    + count t.#queens
+    + count t.#kings)
 ;;
 
 let invariant t =
@@ -128,7 +136,7 @@ let invariant t =
   check
     (B.equal (all_kinds t) t.#occupancy)
     "the kind boards do not cover exactly the occupied squares";
-  check (kind_count t = B.count t.#occupancy) "two kinds share a square"
+  check I64.O.(kind_count t = B.count t.#occupancy) "two kinds share a square"
 ;;
 
 let char_at t square =

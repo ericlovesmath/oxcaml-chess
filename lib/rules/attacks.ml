@@ -1,4 +1,5 @@
 open Core
+open Ox
 open Chess_primitives
 module B = Bitboard
 open B.Direction
@@ -20,7 +21,7 @@ let[@inline] slide ~occupancy ~direction square =
   then ray
   else (
     let first =
-      if B.Direction.delta direction > 0
+      if I64.O.(B.Direction.delta direction > #0L)
       then B.lowest_square blockers
       else B.highest_square blockers
     in

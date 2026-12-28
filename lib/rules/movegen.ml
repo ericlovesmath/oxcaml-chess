@@ -1,6 +1,7 @@
 open Core
 open Ox
 open Chess_primitives
+open I64.O
 module B = Bitboard
 module D = Bitboard.Direction
 
@@ -65,9 +66,8 @@ let pawn_move ~becomes ~captured ~from ~to_ =
   | Passing -> Move.en_passant ~from ~to_
 ;;
 
-(* A pawn stepping up the board promotes on rank 8 and one stepping down on rank 1, so the
-   rank follows from the direction of travel and need not be passed around. *)
-let promoting ~delta to_ = Square.rank to_ = if delta > 0 then 7 else 0
+(* A pawn never moves backwards, so reaching either back rank is a promotion *)
+let back_ranks = B.(rank_mask 0 lor rank_mask 7)
 
 let emit_pawn ~board ~becomes ~delta targets moves =
   let mutable targets = targets in
@@ -75,7 +75,7 @@ let emit_pawn ~board ~becomes ~delta targets moves =
     let to_ = B.lowest_square targets in
     let from = Square.unsafe_offset to_ (-delta) in
     let captured = Board.kind_at board to_ in
-    if promoting ~delta to_
+    if B.mem back_ranks to_
     then push_promotions ~captured ~from ~to_ moves
     else Movelist.push moves (pawn_move ~becomes ~captured ~from ~to_);
     targets <- B.remove_lowest targets
@@ -104,7 +104,7 @@ let emit_pawns ~board ~to_move ~en_passant moves =
   let east_step = step + D.delta D.East
   and west_step = step + D.delta D.West in
   emit_pawn ~board ~becomes:Step ~delta:step pushed moves;
-  emit_pawn ~board ~becomes:Double ~delta:(step * 2) pushed_twice moves;
+  emit_pawn ~board ~becomes:Double ~delta:(step * #2L) pushed_twice moves;
   emit_pawn ~board ~becomes:Step ~delta:east_step B.(east land them) moves;
   emit_pawn ~board ~becomes:Step ~delta:west_step B.(west land them) moves;
   emit_pawn ~board ~becomes:Passing ~delta:east_step B.(east land en_passant) moves;

@@ -6,7 +6,7 @@ type t = i64 [@@deriving equal ~zero_alloc:strict]
 
 let unsafe_of_i64 i = i
 let to_i64 t = t
-let unsafe_offset t delta = I64.O.(t + I64.of_int delta)
+let unsafe_offset t delta = I64.O.(t + delta)
 let create ~rank ~file = I64.of_int ((rank * 8) + file)
 let rank t = I64.to_int_trunc (I64.shift_right_logical t 3)
 let file t = I64.to_int_trunc (I64.bit_and t #7L)

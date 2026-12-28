@@ -1,4 +1,5 @@
 open Core
+open Ox
 open Unboxed_datatypes
 open Chess_primitives
 
@@ -116,10 +117,10 @@ let invariant (t @ local) =
   Board.invariant board;
   List.iter Piece.Color.all ~f:(fun color ->
     let kings = Bitboard.count (Board.piece_board board #{ color; kind = King }) in
-    if kings <> 1
+    if I64.O.(kings <> #1L)
     then (
       let letter = Piece.to_char #{ color; kind = King } in
-      fail [%string "%{letter#Char} has %{kings#Int} kings"]));
+      fail [%string "%{letter#Char} has %{kings#I64} kings"]));
   let back_ranks = Bitboard.(rank_mask 0 lor rank_mask 7) in
   if not (Bitboard.is_empty Bitboard.(Board.kind_board board Pawn land back_ranks))
   then fail "a pawn is on rank 1 or rank 8";

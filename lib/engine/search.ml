@@ -3,38 +3,41 @@ open Ox
 open Unboxed_datatypes
 open Chess_primitives
 open Chess_rules
+open I64.O
 
 (* TODO: Quiescence Search *)
 (* TODO: Killer moves and a history table, scored above quiets and below captures *)
 
 type result =
-  #{ score : int
+  #{ score : i64
    ; move : (Move.t Option_u.t[@kind bits64])
-   ; nodes : int
-   ; leaves : int
+   ; nodes : i64
+   ; leaves : i64
    }
 
 (** Arbitrarily high score for checkmates, but faster checkmates are better *)
-let mate ply = 100_000 - ply
+let mate ply = #100_000L - ply
 
-(** NOTE: Using a large number rather than [Int.max_value] as negation overflows *)
-let inf = 1_000_000
+(** NOTE: Using a large number rather than [I64.max_value] as negation overflows *)
+let inf = #1_000_000L
 
 (** If no legal moves, we assume mate if the side to move is in check, stalemate otherwise *)
-let terminal (position @ local) ~ply = if Position.in_check position then -mate ply else 0
+let terminal (position @ local) ~ply =
+  if Position.in_check position then -mate ply else #0L
+;;
 
 type node =
-  #{ depth : int
-   ; ply : int
-   ; alpha : int
-   ; beta : int
-   ; score : int
+  #{ depth : i64
+   ; ply : i64
+   ; alpha : i64
+   ; beta : i64
+   ; score : i64
    }
 
 (** Node one ply deeper with the turn flipped *)
 let child_of node ~bound ~delta =
-  #{ depth = node.#depth - 1
-   ; ply = node.#ply + 1
+  #{ depth = node.#depth - #1L
+   ; ply = node.#ply + #1L
    ; alpha = -node.#beta
    ; beta = -bound
    ; score = -(node.#score + delta)
@@ -56,23 +59,27 @@ let improve best move ~child =
 (** Negamax with alpha-beta pruning, returns the best score and the move. [movelists]
     holds one for each ply. *)
 let rec negamax (position @ local) node ~movelists =
-  if node.#depth = 0
+  if node.#depth = #0L
   then
     #{ score = node.#score
      ; move = (Option_u.none [@kind bits64]) ()
-     ; nodes = 1
-     ; leaves = 1
+     ; nodes = #1L
+     ; leaves = #1L
      }
   else (
-    let moves = Iarray.get movelists node.#ply in
+    let moves = Iarray.get movelists (I64.to_int_trunc node.#ply) in
     Movegen.generate position ~into:moves;
     Movelist.sort moves ~score:Move_order.score;
     let mutable best =
-      #{ score = -inf; move = (Option_u.none [@kind bits64]) (); nodes = 1; leaves = 0 }
+      #{ score = -inf
+       ; move = (Option_u.none [@kind bits64]) ()
+       ; nodes = #1L
+       ; leaves = #0L
+       }
     in
     let mutable bound = node.#alpha in
     let mutable i = #0L in
-    while bound < node.#beta && I64.O.(i < Movelist.length moves) do
+    while bound < node.#beta && i < Movelist.length moves do
       let move = Movelist.get moves i in
       if Position.is_legal position move
       then (
@@ -80,8 +87,8 @@ let rec negamax (position @ local) node ~movelists =
         let delta = Eval.delta position move in
         let child = negamax after (child_of node ~bound ~delta) ~movelists in
         best <- improve best move ~child;
-        bound <- Int.max bound best.#score);
-      i <- I64.O.(i + #1L)
+        bound <- I64.max bound best.#score);
+      i <- i + #1L
     done;
     (* Nothing beat [-inf], so nothing was legal *)
     match best.#move with
@@ -93,7 +100,7 @@ let search (position @ local) ~depth =
   let score = Eval.score position in
   negamax
     position
-    #{ depth; ply = 0; alpha = -inf; beta = inf; score }
+    #{ depth = I64.of_int depth; ply = #0L; alpha = -inf; beta = inf; score }
     ~movelists:(Iarray.init depth ~f:(fun _ -> Movelist.create ()))
 ;;
 

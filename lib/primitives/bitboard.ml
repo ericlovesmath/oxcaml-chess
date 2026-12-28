@@ -15,7 +15,7 @@ let lnot t = I.bit_not t
 let of_square sq = I.shift_left #1L (I.to_int_trunc (Square.to_i64 sq))
 let mem t sq = not (is_empty (t land of_square sq))
 let set t sq = t lor of_square sq
-let count t = I.to_int_trunc (I.popcount t)
+let count t = I.popcount t
 let lowest_square t = Square.unsafe_of_i64 (I.ctz t)
 let highest_square t = Square.unsafe_of_i64 I.O.(#63L - I.clz t)
 let remove_lowest t = t land I.pred t
@@ -35,14 +35,14 @@ module Direction = struct
   [@@deriving enumerate, to_string]
 
   let delta = function
-    | North -> 8
-    | South -> -8
-    | East -> 1
-    | West -> -1
-    | North_east -> 9
-    | North_west -> 7
-    | South_east -> -7
-    | South_west -> -9
+    | North -> #8L
+    | South -> -#8L
+    | East -> #1L
+    | West -> -#1L
+    | North_east -> #9L
+    | North_west -> #7L
+    | South_east -> -#7L
+    | South_west -> -#9L
   ;;
 
   let forward : Piece.Color.t -> t = function
@@ -60,7 +60,7 @@ let edge_mask (direction : Direction.t) =
 ;;
 
 let[@inline] shift t direction =
-  let delta = Direction.delta direction in
+  let delta = I.to_int_trunc (Direction.delta direction) in
   let shifted =
     if delta > 0 then I.shift_left t delta else I.shift_right_logical t (-delta)
   in

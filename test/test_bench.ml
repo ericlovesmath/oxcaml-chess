@@ -1,6 +1,7 @@
 (* Tests for node efficiency and GC allocations *)
 
 open Core
+open Ox
 open Unboxed_datatypes
 open Oxcaml_chess
 
@@ -20,10 +21,10 @@ let measure (name, fen, depth) =
   [%sexp
     { position = (name : string)
     ; depth : int
-    ; nodes : int
-    ; leaves : int
+    ; nodes : I64.t
+    ; leaves : I64.t
     ; words : int
-    ; score : int
+    ; score : I64.t
     ; move = (san move : string)
     }]
 ;;

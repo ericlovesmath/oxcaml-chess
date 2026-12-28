@@ -1,5 +1,7 @@
 (** Unboxed colored piece *)
 
+open Ox
+
 module Color : sig
   type t =
     | White
@@ -26,10 +28,10 @@ module Kind : sig
   val of_char : char -> t option
 
   (** [Pawn = 0] up to [King = 5] *)
-  val to_index : t -> int [@@zero_alloc strict]
+  val to_index : t -> i64 [@@zero_alloc strict]
 
   (** NOTE: Does not bounds check *)
-  val unsafe_of_index : int -> t [@@zero_alloc strict]
+  val unsafe_of_index : i64 -> t [@@zero_alloc strict]
 end
 
 type t =

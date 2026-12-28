@@ -1,12 +1,13 @@
 open Core
+open Ox
 open Unboxed_datatypes
 open Chess_primitives
 open Chess_rules
 
 type report =
-  #{ score : int
+  #{ score : i64
    ; move : (Move.t Option_u.t[@kind bits64])
-   ; nodes : int
+   ; nodes : i64
    }
 
 (** How deep a [go] searches when the GUI did not ask for a depth *)
@@ -92,7 +93,7 @@ let go ~choose ~depth position =
     | T #(None, _) -> "0000"
     | T #(Some, move) -> Move.to_string move
   in
-  [ [%string "info depth %{depth#Int} score cp %{score#Int} nodes %{nodes#Int}"]
+  [ [%string "info depth %{depth#Int} score cp %{score#I64} nodes %{nodes#I64}"]
   ; [%string "bestmove %{best}"]
   ]
 ;;
@@ -133,14 +134,14 @@ let run ~read_line ~write_line ~choose =
 
 module For_testing = struct
   let choose (_position @ local) ~depth:_ =
-    #{ score = 0
+    #{ score = #0L
      ; move =
          (Option_u.some [@kind bits64])
            (Move.quiet
               ~moved:Pawn
               ~from:(Square.of_string_exn "a1")
               ~to_:(Square.of_string_exn "a1"))
-     ; nodes = 0
+     ; nodes = #0L
      }
   ;;
 
