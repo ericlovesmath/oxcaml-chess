@@ -9,7 +9,8 @@ let san move =
   | This move -> Move.san move
 ;;
 
-(* [Gc.allocated_words] is [major - promoted + minor] *)
+(* [Gc.allocated_words] is [major - promoted + minor]. The only words expected are the
+   movelists, one for each ply. *)
 let measure (name, fen, depth) =
   let position = Fen.to_position_exn fen in
   let before = Gc.allocated_words () in
@@ -40,10 +41,10 @@ let%expect_test "search work per position" =
     ┌──────────┬───────┬───────┬────────┬───────┬───────┬──────┐
     │ position │ depth │ nodes │ leaves │ words │ score │ move │
     ├──────────┼───────┼───────┼────────┼───────┼───────┼──────┤
-    │ startpos │ 4     │ 25332 │ 22441  │ 0     │   0   │ Nc3  │
-    │ kiwipete │ 4     │  6191 │  4040  │ 0     │  70   │ Bxa6 │
-    │ midgame  │ 4     │ 15997 │ 12796  │ 0     │ -90   │ Nd5  │
-    │ endgame  │ 5     │  7760 │  6605  │ 0     │ 110   │ Rxf4 │
+    │ startpos │ 4     │ 25332 │ 22441  │ 1045  │   0   │ Nc3  │
+    │ kiwipete │ 4     │  6191 │  4040  │ 1045  │  70   │ Bxa6 │
+    │ midgame  │ 4     │ 15997 │ 12796  │ 1045  │ -90   │ Nd5  │
+    │ endgame  │ 5     │  7760 │  6605  │ 1306  │ 110   │ Rxf4 │
     └──────────┴───────┴───────┴────────┴───────┴───────┴──────┘
     |}]
 ;;

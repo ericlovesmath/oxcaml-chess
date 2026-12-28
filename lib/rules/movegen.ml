@@ -140,11 +140,13 @@ let emit_castle ~board ~to_move ~castling ~side moves =
   then Movelist.push moves (Move.castle ~color:to_move ~side)
 ;;
 
-let fill position moves =
+(* TODO: Generate legally, not pseudolegally, which would be faster... *)
+let generate position ~into:moves =
   let board = Position.board position in
   let to_move = Position.to_move position in
   let castling = Position.castling position in
   let en_passant = Position.en_passant position in
+  Movelist.clear moves;
   emit_pawns ~board ~to_move ~en_passant moves;
   emit_kind ~board ~to_move ~kind:Knight moves;
   emit_kind ~board ~to_move ~kind:Bishop moves;
@@ -155,25 +157,18 @@ let fill position moves =
   emit_castle ~board ~to_move ~castling ~side:Queenside moves
 ;;
 
-(* TODO: Generate legally, not pseudolegally, which would be faster... *)
-let generate position = exclave_ Movelist.build (fill position)
-
 let find (position @ local) token =
-  Movelist.find (generate position) ~f:(fun move ->
-    String.equal (Move.to_string move) token)
-  [@nontail]
-;;
-
-(* Only [show] wants a list. Kept here rather than on [Movelist] so that the one heap
-   allocation in sight of the generator stays visible at its use. *)
-let to_list (moves @ local) =
-  List.init (Movelist.length moves) ~f:(fun i -> Movelist.get moves i) [@nontail]
+  let moves = Movelist.create () in
+  generate position ~into:moves;
+  Movelist.find moves ~f:(fun move -> String.equal (Move.to_string move) token) [@nontail]
 ;;
 
 (** Visualization of [fen] position and available moves *)
 let show fen =
   let position = Fen.to_position_exn fen in
-  let moves = to_list (generate position) in
+  let moves = Movelist.create () in
+  generate position ~into:moves;
+  let moves = List.init (Movelist.length moves) ~f:(fun i -> Movelist.get moves i) in
   Test_positions.print_side_by_side
     (Board.to_string (Position.board position))
     (Move.diagram ~color:(Position.to_move position) moves);

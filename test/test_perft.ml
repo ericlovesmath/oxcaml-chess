@@ -27,13 +27,15 @@ let init () =
   }
 ;;
 
-let has_legal_move (position @ local) =
-  Movelist.exists (Movegen.generate position) ~f:(fun move ->
+let has_legal_move (position @ local) ~movelists =
+  let moves = Iarray.get movelists 0 in
+  Movegen.generate position ~into:moves;
+  Movelist.exists moves ~f:(fun move ->
     move |> (Position.make_move [@alloc stack]) position |> Position.mover_in_check |> not)
   [@nontail]
 ;;
 
-let record counts move (after @ local) =
+let record counts move (after @ local) ~movelists =
   counts.nodes <- counts.nodes + 1;
   if Move.is_capture move then counts.captures <- counts.captures + 1;
   (match Move.kind move with
@@ -46,21 +48,28 @@ let record counts move (after @ local) =
   if Position.in_check after
   then (
     counts.checks <- counts.checks + 1;
-    if not (has_legal_move after) then counts.checkmates <- counts.checkmates + 1)
+    if not (has_legal_move after ~movelists)
+    then counts.checkmates <- counts.checkmates + 1)
 ;;
 
-(* A move is legal exactly when it does not leave its own king attacked *)
-let rec walk (position @ local) depth counts =
-  visit position (Movegen.generate position) 0 depth counts [@nontail]
+(* A move is legal exactly when it does not leave its own king attacked. [movelists] is
+   indexed by the depth left, where 0 is for [has_legal_move]. *)
+let rec walk (position @ local) depth counts ~movelists =
+  let moves = Iarray.get movelists depth in
+  Movegen.generate position ~into:moves;
+  visit position moves 0 depth counts ~movelists
 
-and visit (position @ local) moves i depth counts =
+and visit (position @ local) moves i depth counts ~movelists =
   if i < Movelist.length moves
   then (
     let move = Movelist.get moves i in
     let after = (Position.make_move [@alloc stack]) position move in
     if not (Position.mover_in_check after)
-    then if depth = 1 then record counts move after else walk after (depth - 1) counts;
-    visit position moves (i + 1) depth counts)
+    then
+      if depth = 1
+      then record counts move after ~movelists
+      else walk after (depth - 1) counts ~movelists;
+    visit position moves (i + 1) depth counts ~movelists)
 ;;
 
 let table fen ~depths =
@@ -68,7 +77,8 @@ let table fen ~depths =
   List.init depths ~f:(fun i ->
     let depth = i + 1 in
     let counts = init () in
-    walk position depth counts;
+    let movelists = Iarray.init (depth + 1) ~f:(fun _ -> Movelist.create ()) in
+    walk position depth counts ~movelists;
     [%sexp
       { depth : int
       ; nodes = (counts.nodes : int)

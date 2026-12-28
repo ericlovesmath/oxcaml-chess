@@ -10,36 +10,35 @@ type t =
   ; mutable length : int
   }
 
-type builder = t
-
-let dummy_move =
+(** Never read, as [get] only reaches pushed moves *)
+let filler =
   let a1 = Square.unsafe_of_int 0 in
   Move.quiet ~moved:Pawn ~from:a1 ~to_:a1
 ;;
 
-let push (t : builder @ local) move =
-  Array.set t.moves t.length move;
+let create () = { moves = Array.create ~len:capacity filler; length = 0 }
+let clear (t @ local) = t.length <- 0
+
+let push (t @ local) move =
+  t.moves.(t.length) <- move;
   t.length <- t.length + 1
 ;;
 
-let build f : t @ local unique = exclave_
-  let builder = { moves = Array.create_local ~len:capacity dummy_move; length = 0 } in
-  f (borrow_ builder);
-  builder
+let length (t @ local read) = t.length
+
+let get (t @ local read) i =
+  if i < 0 || i >= t.length then invalid_arg "Movelist.get: past the generated moves";
+  (* [Obj.magic_read_write_uncontended] Safe because the [read_write] array goes straight
+     to [Array.get] and is never bound, stored or returned, so nothing can write through
+     it. Revisit when contention comes into play... *)
+  (Obj.magic_read_write_uncontended t.moves).(i)
 ;;
 
-let length (t : t @ local) = t.length
-
-let get (t : t @ local) i =
-  if i >= t.length then invalid_arg "Movelist.get: past the generated moves";
-  t.moves.(i)
-;;
-
-let find (t : t @ local) ~f =
+let find (t @ local read) ~(f @ local) =
   let mutable i = 0 in
   let mutable found = Null in
   while i < t.length do
-    let move = t.moves.(i) in
+    let move = get t i in
     if f move
     then (
       found <- This move;
@@ -49,24 +48,49 @@ let find (t : t @ local) ~f =
   found
 ;;
 
-let exists (t : t @ local) ~f =
+let exists (t @ local read) ~(f @ local) =
   match find t ~f with
   | Null -> false
   | This _ -> true
 ;;
 
 (* Insertion sort, descending, near-linear lol *)
-let sorted (t : t @ local unique) ~score : t @ local =
-  let arr = t.moves in
+let sort (t @ local) ~(score @ local) =
+  let moves = t.moves in
   for i = 1 to t.length - 1 do
-    let move = arr.(i) in
+    let move = moves.(i) in
     let move_score = score move in
     let mutable j = i in
-    while j > 0 && score arr.(j - 1) < move_score do
-      arr.(j) <- arr.(j - 1);
+    while j > 0 && score moves.(j - 1) < move_score do
+      moves.(j) <- moves.(j - 1);
       j <- j - 1
     done;
-    arr.(j) <- move
-  done;
-  t
+    moves.(j) <- move
+  done
+;;
+
+let%expect_test "out of bounds raises" =
+  let attempt name f =
+    match f () with
+    | () -> print_endline [%string "%{name}: accepted"]
+    | exception Invalid_argument message -> print_endline [%string "%{name}: %{message}"]
+  in
+  let t = create () in
+  let fill () =
+    while length t < capacity do
+      push t filler
+    done
+  in
+  attempt "push until full" fill;
+  attempt "push when full" (fun () -> push t filler);
+  clear t;
+  attempt "get after clear" (fun () -> ignore (get t 0 : Move.t));
+  attempt "refill" fill;
+  [%expect
+    {|
+    push until full: accepted
+    push when full: index out of bounds
+    get after clear: Movelist.get: past the generated moves
+    refill: accepted
+    |}]
 ;;

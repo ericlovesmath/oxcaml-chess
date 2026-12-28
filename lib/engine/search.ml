@@ -51,12 +51,15 @@ let improve best move ~child =
 
 (* TODO: We do not check terminal checks very well, which is a problem... need to fix with
    some kind of [unmove] maybe? *)
-(** Negamax with alpha-beta pruning, returns the best score and the move *)
-let rec negamax (position @ local) node =
+(** Negamax with alpha-beta pruning, returns the best score and the move. [movelists]
+    holds one for each ply. *)
+let rec negamax (position @ local) node ~movelists =
   if node.#depth = 0
   then #{ score = node.#score; move = Null; nodes = 1; leaves = 1 }
   else (
-    let moves = Movelist.sorted (Movegen.generate position) ~score:Move_order.score in
+    let moves = Iarray.get movelists node.#ply in
+    Movegen.generate position ~into:moves;
+    Movelist.sort moves ~score:Move_order.score;
     let mutable best = #{ score = -inf; move = Null; nodes = 1; leaves = 0 } in
     let mutable bound = node.#alpha in
     let mutable i = 0 in
@@ -66,7 +69,7 @@ let rec negamax (position @ local) node =
       if not (Position.mover_in_check after)
       then (
         let delta = Eval.delta position move in
-        let child = negamax after (child_of node ~bound ~delta) in
+        let child = negamax after (child_of node ~bound ~delta) ~movelists in
         best <- improve best move ~child;
         bound <- Int.max bound best.#score);
       i <- i + 1
@@ -79,7 +82,10 @@ let rec negamax (position @ local) node =
 
 let search (position @ local) ~depth =
   let score = Eval.score position in
-  negamax position #{ depth; ply = 0; alpha = -inf; beta = inf; score }
+  negamax
+    position
+    #{ depth; ply = 0; alpha = -inf; beta = inf; score }
+    ~movelists:(Iarray.init depth ~f:(fun _ -> Movelist.create ()))
 ;;
 
 let%expect_test "trivial search tests" =

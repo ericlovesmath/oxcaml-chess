@@ -11,6 +11,8 @@ type report =
 (** How deep a [go] searches when the GUI did not ask for a depth *)
 let default_depth = 4
 
+let max_depth = 128
+
 module Command = struct
   type t =
     | Uci
@@ -29,7 +31,7 @@ module Command = struct
   let rec parse_depth = function
     | "depth" :: depth :: _ ->
       (match Int.of_string_opt depth with
-       | Some depth -> Int.max 1 depth
+       | Some depth -> Int.clamp_exn depth ~min:1 ~max:max_depth
        | None -> default_depth)
     | _ :: rest -> parse_depth rest
     | [] -> default_depth
@@ -231,7 +233,12 @@ let%expect_test "a move that ignores a check is rejected" =
 
 let%expect_test "go depth test" =
   For_testing.simulate
-    [ "go"; "go depth 6"; "go wtime 300000 winc 100 depth 2"; "go depth banana" ];
+    [ "go"
+    ; "go depth 6"
+    ; "go depth 1000"
+    ; "go wtime 300000 winc 100 depth 2"
+    ; "go depth banana"
+    ];
   [%expect
     {|
     > go
@@ -239,6 +246,9 @@ let%expect_test "go depth test" =
     < bestmove a1a1
     > go depth 6
     < info depth 6 score cp 0 nodes 0
+    < bestmove a1a1
+    > go depth 1000
+    < info depth 128 score cp 0 nodes 0
     < bestmove a1a1
     > go wtime 300000 winc 100 depth 2
     < info depth 2 score cp 0 nodes 0
