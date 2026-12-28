@@ -41,7 +41,9 @@ val in_check : t @ local -> bool [@@zero_alloc strict]
 val mover_in_check : t @ local -> bool
 [@@zero_alloc strict]
 
-(** Applies [move], no checking invariants *)
-val make_move : t @ local -> Move.t -> t @ local
+(** Applies [move], no checking invariants. The search uses [[@alloc stack]], while the
+    heap version is for a position that has to be kept. *)
+val%template make_move : t @ local -> Move.t -> t @ m
+[@@zero_alloc_if_stack a] [@@alloc a @ m = (heap_global, stack_local)]
 
 val to_string : t @ local -> string

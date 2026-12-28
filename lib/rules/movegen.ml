@@ -39,7 +39,7 @@ let rec emit_pieces ~board ~to_move ~kind pieces moves =
 ;;
 
 let emit_kind ~board ~to_move ~kind moves =
-  let pieces = B.(Board.kind_board board kind land Board.color_board board to_move) in
+  let pieces = Board.piece_board board #{ color = to_move; kind } in
   emit_pieces ~board ~to_move ~kind pieces moves
 ;;
 
@@ -84,7 +84,7 @@ let rec emit_pawn ~board ~becomes ~delta targets moves =
 ;;
 
 let emit_pawns ~board ~to_move ~en_passant moves =
-  let pawns = B.(Board.kind_board board Pawn land Board.color_board board to_move) in
+  let pawns = Board.piece_board board #{ color = to_move; kind = Pawn } in
   let vacant = B.lnot (Board.occupancy board) in
   let them = Board.color_board board (Piece.Color.flip to_move) in
   let #(forward, staging) =
@@ -135,12 +135,7 @@ let emit_castle ~board ~to_move ~castling ~side moves =
     | Kingside -> #(B.(file_f lor file_g), B.(file_e lor file_f lor file_g))
     | Queenside -> #(B.(file_b lor file_c lor file_d), B.(file_c lor file_d lor file_e))
   in
-  let back =
-    B.rank_mask
-      (match (to_move : Piece.Color.t) with
-       | White -> 0
-       | Black -> 7)
-  in
+  let back = B.rank_mask (Castling.home_rank to_move) in
   if Castling.mem castling to_move side
      && B.is_empty B.(between land back land Board.occupancy board)
      && none_attacked board ~by:(Piece.Color.flip to_move) B.(crossed land back)
@@ -181,14 +176,13 @@ let to_list (moves @ local) =
 let show fen =
   let position = Fen.to_position_exn fen in
   let moves = to_list (generate position) in
-  List.iter2_exn
-    (String.split_lines (Board.to_string (Position.board position)))
-    (String.split_lines (Move.diagram ~color:(Position.to_move position) moves))
-    ~f:(printf "  %-17s   %s\n");
+  Test_positions.print_side_by_side
+    (Board.to_string (Position.board position))
+    (Move.diagram ~color:(Position.to_move position) moves);
   moves
   |> List.map ~f:Move.san
   |> List.sort ~compare:String.compare
-  |> List.cons (Int.to_string (List.length moves) ^ " moves:")
+  |> List.cons [%string "%{List.length moves#Int} moves:"]
   |> String.concat ~sep:" "
   |> print_endline
 ;;

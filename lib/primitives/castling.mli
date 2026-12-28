@@ -9,6 +9,10 @@ end
 
 type t = private int
 
+(** The rank that a color's king and rooks start on *)
+val home_rank : Piece.Color.t -> int
+[@@zero_alloc strict]
+
 val none : t
 val all : t
 val mem : t -> Piece.Color.t -> Side.t -> bool [@@zero_alloc strict]

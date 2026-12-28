@@ -29,7 +29,7 @@ let init () =
 
 let has_legal_move (position @ local) =
   Movelist.exists (Movegen.generate position) ~f:(fun move ->
-    move |> Position.make_move position |> Position.mover_in_check |> not)
+    move |> (Position.make_move [@alloc stack]) position |> Position.mover_in_check |> not)
   [@nontail]
 ;;
 
@@ -57,7 +57,7 @@ and visit (position @ local) moves i depth counts =
   if i < Movelist.length moves
   then (
     let move = Movelist.get moves i in
-    let after = Position.make_move position move in
+    let after = (Position.make_move [@alloc stack]) position move in
     if not (Position.mover_in_check after)
     then if depth = 1 then record counts move after else walk after (depth - 1) counts;
     visit position moves (i + 1) depth counts)

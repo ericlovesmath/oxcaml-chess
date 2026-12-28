@@ -70,20 +70,13 @@ let in_check board color =
 
 (* For testing *)
 let board_of pieces =
-  let add board piece =
+  List.map pieces ~f:(fun piece ->
     let letter = piece.[0] in
     let color = if Char.is_uppercase letter then Piece.Color.White else Black in
     let kind = Option.value_exn (Piece.Kind.of_char letter) in
-    Board.toggle_piece
-      board
-      #{ color; kind }
-      (Square.of_string_exn (String.drop_prefix piece 1))
-  in
-  let rec go board = function
-    | [] -> board
-    | piece :: rest -> go (add board piece) rest
-  in
-  go Board.empty pieces
+    let square = Square.of_string_exn (String.drop_prefix piece 1) in
+    color, kind, square)
+  |> Board.of_pieces
 ;;
 
 let show pieces color =
@@ -95,11 +88,8 @@ let show pieces color =
       ~f:(fun acc square ->
         if is_attacked board square ~by:color then B.set acc square else acc)
   in
-  List.iter2_exn
-    (String.split_lines (Board.to_string board))
-    (String.split_lines (B.to_string attacked))
-    ~f:(printf "  %-17s   %s\n");
-  printf "\n"
+  Test_positions.print_side_by_side (Board.to_string board) (B.to_string attacked);
+  print_endline ""
 ;;
 
 let%expect_test "knight moves" =

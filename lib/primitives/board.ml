@@ -74,9 +74,7 @@ let color_at t square : Piece.Color.t or_null =
   else Null
 ;;
 
-let king_square t color =
-  B.(kind_board t King land color_board t color) |> B.lowest_square
-;;
+let king_square t color = B.lowest_square (piece_board t #{ color; kind = King })
 
 let toggle t (piece : Piece.t) mask =
   let t =
@@ -95,6 +93,16 @@ let toggle t (piece : Piece.t) mask =
 ;;
 
 let toggle_piece t piece square = toggle t piece (B.of_square square)
+
+let of_pieces pieces =
+  let rec go board = function
+    | [] -> board
+    | (color, kind, square) :: rest ->
+      go (toggle_piece board #{ color; kind } square) rest
+  in
+  go empty pieces
+;;
+
 let move_piece t piece ~from ~to_ = toggle t piece B.(of_square from lor of_square to_)
 
 let all_kinds t =
@@ -107,7 +115,7 @@ let kind_count t =
 
 let invariant t =
   let check condition message =
-    if not condition then failwith ("Board.invariant: " ^ message)
+    if not condition then failwith [%string "Board.invariant: %{message}"]
   in
   check (B.is_empty B.(t.#white land t.#black)) "a square is both white and black";
   check
@@ -119,44 +127,25 @@ let invariant t =
   check (kind_count t = B.count t.#occupancy) "two kinds share a square"
 ;;
 
-(* The FEN letter for a square, or ['.'] when it is empty *)
 let char_at t square =
   match kind_at t square, color_at t square with
   | This kind, This color -> Piece.to_char #{ color; kind }
   | _ -> '.'
 ;;
 
-let to_string t =
-  let render_line rank =
-    List.init 8 ~f:(fun file -> char_at t (Square.create ~rank ~file))
-    |> List.intersperse ~sep:' '
-    |> String.of_list
-    |> Printf.sprintf "%d %s" (rank + 1)
-  in
-  List.init 8 ~f:render_line
-  |> List.cons "  a b c d e f g h"
-  |> List.rev
-  |> String.concat_lines
-;;
+let to_string t = String.concat_lines (Square.diagram ~f:(char_at t))
 
 let start =
-  let back_rank =
-    [| Piece.Kind.Rook; Knight; Bishop; Queen; King; Bishop; Knight; Rook |]
+  let back : Piece.Kind.t list =
+    [ Rook; Knight; Bishop; Queen; King; Bishop; Knight; Rook ]
   in
-  let rec go board file =
-    if file = 8
-    then board
-    else (
-      let put board color kind rank =
-        toggle_piece board #{ color; kind } (Square.create ~rank ~file)
-      in
-      let board = put board White back_rank.(file) 0 in
-      let board = put board White Pawn 1 in
-      let board = put board Black Pawn 6 in
-      let board = put board Black back_rank.(file) 7 in
-      go board (file + 1))
+  let pawns = List.map back ~f:(fun _ -> Piece.Kind.Pawn) in
+  let place (color : Piece.Color.t) rank kinds =
+    List.mapi kinds ~f:(fun file kind -> color, kind, Square.create ~rank ~file)
   in
-  go empty 0
+  [ place White 0 back; place White 1 pawns; place Black 6 pawns; place Black 7 back ]
+  |> List.concat
+  |> of_pieces
 ;;
 
 let sq = Square.of_string_exn

@@ -104,12 +104,8 @@ let en_passant ~from ~to_ =
   create ~from ~to_ ~moved:Pawn ~captured:(This Pawn) ~promotion:Null ~kind:En_passant
 ;;
 
-let castle ~(color : Piece.Color.t) ~(side : Castling.Side.t) =
-  let rank =
-    match color with
-    | White -> 0
-    | Black -> 7
-  in
+let castle ~color ~(side : Castling.Side.t) =
+  let rank = Castling.home_rank color in
   let to_file =
     match side with
     | Kingside -> 6
@@ -131,15 +127,13 @@ let promote ~to_kind ~captured ~from ~to_ =
 let is_capture t = kind_index t captured_shift <> absent
 
 let to_string t =
-  Square.to_string (from t)
-  ^ Square.to_string (to_ t)
-  ^
-  match promotion t with
-  | Null -> ""
-  | This kind -> String.of_char (Piece.Kind.to_char kind)
+  let promotion =
+    match promotion t with
+    | Null -> ""
+    | This kind -> String.of_char (Piece.Kind.to_char kind)
+  in
+  [%string "%{from t#Square}%{to_ t#Square}%{promotion}"]
 ;;
-
-let file_char square = Char.of_int_exn (Char.to_int 'a' + Square.file square)
 
 (* Standard algebraic notation *)
 let san move =
@@ -151,20 +145,17 @@ let san move =
   | Normal | Double_push | En_passant ->
     let mover =
       match moved move with
-      | Pawn -> if is_capture move then String.of_char (file_char (from move)) else ""
+      | Pawn ->
+        if is_capture move then String.of_char (Square.file_char (from move)) else ""
       | kind -> String.of_char (Char.uppercase (Piece.Kind.to_char kind))
     in
     let promotion =
       match promotion move with
       | Null -> ""
-      | This kind -> sprintf "=%c" (Char.uppercase (Piece.Kind.to_char kind))
+      | This kind -> [%string "=%{Char.uppercase (Piece.Kind.to_char kind)#Char}"]
     in
-    sprintf
-      "%s%s%s%s"
-      mover
-      (if is_capture move then "x" else "")
-      (Square.to_string (to_ move))
-      promotion
+    let takes = if is_capture move then "x" else "" in
+    [%string "%{mover}%{takes}%{to_ move#Square}%{promotion}"]
 ;;
 
 let diagram ~color moves =
@@ -179,16 +170,7 @@ let diagram ~color moves =
     | None when List.exists moves ~f:is_victim -> 'x'
     | None -> '.'
   in
-  let rank_line rank =
-    List.init 8 ~f:(fun file -> symbol (Square.create ~rank ~file))
-    |> List.intersperse ~sep:' '
-    |> String.of_list
-    |> sprintf "%d %s" (rank + 1)
-  in
-  List.init 8 ~f:rank_line
-  |> List.cons "  a b c d e f g h"
-  |> List.rev
-  |> String.concat_lines
+  Square.diagram ~f:symbol |> String.concat_lines
 ;;
 
 let sq = Square.of_string_exn
