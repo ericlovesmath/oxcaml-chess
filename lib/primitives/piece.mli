@@ -17,7 +17,7 @@ module Kind : sig
     | Rook
     | Queen
     | King
-  [@@deriving enumerate, equal]
+  [@@deriving enumerate, equal ~zero_alloc:strict]
 
   (** Lowercase FEN letter ['pnbrqk'] *)
   val to_char : t -> char [@@zero_alloc strict]

@@ -70,7 +70,7 @@ and best_move (position @ local) moves node ~i best =
   then best
   else (
     let move = Movelist.get moves i in
-    let after = Position.make_move position move in
+    let after = (Position.make_move [@alloc stack]) position move in
     let best =
       if Position.mover_in_check after
       then best

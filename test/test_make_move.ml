@@ -12,7 +12,7 @@ let en_passant = "rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 3"
 (* All tests are also allocation tests! *)
 let apply before move = exclave_
   Expect_test_helpers_core.require_no_allocation_local (fun () -> exclave_
-    Position.make_move before move)
+    (Position.make_move [@alloc stack]) before move)
 ;;
 
 (* Before and after, side by side *)

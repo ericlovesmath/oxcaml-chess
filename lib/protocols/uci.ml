@@ -64,9 +64,9 @@ module Command = struct
   ;;
 end
 
-let rec apply (position @ local) moves =
+let rec apply position moves =
   match moves with
-  | [] -> Ok (Fen.of_position position)
+  | [] -> Ok position
   | token :: rest ->
     (match Movegen.find position token with
      | Null -> Error ("unrecognised move " ^ token)
@@ -74,7 +74,7 @@ let rec apply (position @ local) moves =
        let after = Position.make_move position move in
        if Position.mover_in_check after
        then Error ("illegal move " ^ token)
-       else apply after rest [@nontail])
+       else apply after rest)
 ;;
 
 let play fen moves =
@@ -84,55 +84,49 @@ let play fen moves =
 ;;
 
 (* TODO: A forced mate should report [score mate <moves>] *)
-let go ~choose ~depth fen =
-  match Fen.to_position fen with
-  | Error message -> [ "info string bad fen: " ^ message ]
-  | Ok position ->
-    let #{ score; move; nodes } = choose position ~depth in
-    [ sprintf "info depth %d score cp %d nodes %d" depth score nodes
-    ; (match move with
-       | Null -> "bestmove 0000"
-       | This move -> "bestmove " ^ Move.to_string move)
-    ]
-;;
-
-let board fen =
-  match Fen.to_position fen with
-  | Error message -> [ "info string bad fen: " ^ message ]
-  | Ok position -> String.split_lines (Position.to_string position)
+let go ~choose ~depth position =
+  let #{ score; move; nodes } = choose position ~depth in
+  let best =
+    match move with
+    | Null -> "0000"
+    | This move -> Move.to_string move
+  in
+  [ sprintf "info depth %d score cp %d nodes %d" depth score nodes; "bestmove " ^ best ]
 ;;
 
 type outcome =
   | Stop
-  | Continue of string * string list
+  | Continue of Position.t * string list
 
-let respond ~choose fen command =
+let respond ~choose position command =
   match (command : Command.t) with
   | Quit -> Stop
-  | Ignored -> Continue (fen, [])
-  | Uci -> Continue (fen, [ "id name OxCaml Chess"; "id author Eric Lee"; "uciok" ])
-  | Is_ready -> Continue (fen, [ "readyok" ])
-  | New_game -> Continue (startpos_fen, [])
-  | Display -> Continue (fen, board fen)
-  | Go { depth } -> Continue (fen, go ~choose ~depth fen)
-  | Set_position { fen = requested; moves } ->
-    (match play requested moves with
-     | Ok fen -> Continue (fen, [])
-     | Error message -> Continue (fen, [ "info string " ^ message ]))
+  | Ignored -> Continue (position, [])
+  | Uci -> Continue (position, [ "id name OxCaml Chess"; "id author Eric Lee"; "uciok" ])
+  | Is_ready -> Continue (position, [ "readyok" ])
+  | New_game -> Continue (Position.start, [])
+  | Display -> Continue (position, String.split_lines (Position.to_string position))
+  | Go { depth } -> Continue (position, go ~choose ~depth position)
+  | Set_position { fen; moves } ->
+    (match play fen moves with
+     | Ok position -> Continue (position, [])
+     | Error message -> Continue (position, [ "info string " ^ message ]))
 ;;
 
-let rec loop ~read_line ~write_line ~choose fen =
+let rec loop ~read_line ~write_line ~choose position =
   match read_line () with
   | None -> ()
   | Some line ->
-    (match respond ~choose fen (Command.parse line) with
+    (match respond ~choose position (Command.parse line) with
      | Stop -> ()
-     | Continue (fen, output) ->
+     | Continue (position, output) ->
        List.iter output ~f:write_line;
-       loop ~read_line ~write_line ~choose fen)
+       loop ~read_line ~write_line ~choose position)
 ;;
 
-let run ~read_line ~write_line ~choose = loop ~read_line ~write_line ~choose startpos_fen
+let run ~read_line ~write_line ~choose =
+  loop ~read_line ~write_line ~choose Position.start
+;;
 
 module For_testing = struct
   let choose (_position @ local) ~depth:_ =

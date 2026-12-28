@@ -123,7 +123,7 @@ let revoke_at castling square =
   | _, _ -> castling
 ;;
 
-let make_move (t @ local) move =
+let%template make_move (t @ local) move =
   let us = t.to_move in
   let them = Piece.Color.flip us in
   let from = Move.from move in
@@ -150,7 +150,6 @@ let make_move (t @ local) move =
       Board.move_piece board #{ color = us; kind = Rook } ~from:rook_from ~to_:rook_to
     | Normal | Double_push | En_passant -> board
   in
-  exclave_
   { board
   ; to_move = them
   ; castling =
@@ -175,6 +174,8 @@ let make_move (t @ local) move =
        | White -> 0
        | Black -> 1)
   }
+  [@exclave_if_stack a]
+[@@alloc a = (heap, stack)]
 ;;
 
 let color_name (color : Piece.Color.t) =

@@ -31,7 +31,7 @@ module Kind = struct
     | Rook
     | Queen
     | King
-  [@@deriving enumerate, equal]
+  [@@deriving enumerate, equal ~zero_alloc:strict]
 
   let to_char = function
     | Pawn -> 'p'
