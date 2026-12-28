@@ -101,8 +101,8 @@ let start =
 ;;
 
 (* The square a double push passes over *)
-let skipped_square ~from ~to_ =
-  Square.create ~rank:((Square.rank from + Square.rank to_) / 2) ~file:(Square.file from)
+let skipped_square ~(from : Square.t) ~(to_ : Square.t) =
+  Square.unsafe_of_int (((from :> int) + (to_ :> int)) / 2)
 ;;
 
 (* A move touching a corner (as origin or destination) removed castling rights there *)
@@ -132,8 +132,8 @@ let%template make_move (t @ local) move =
     | Null -> Board.move_piece board #{ color = us; kind = moved } ~from ~to_
     | This promoted ->
       (* A promotion changes the piece's kind, so it cannot go through [move_piece] *)
-      Board.toggle_piece board #{ color = us; kind = moved } from
-      |> fun board -> Board.toggle_piece board #{ color = us; kind = promoted } to_
+      let board = Board.toggle_piece board #{ color = us; kind = moved } from in
+      Board.toggle_piece board #{ color = us; kind = promoted } to_
   in
   let board =
     match Move.kind move with
