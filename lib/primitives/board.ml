@@ -74,9 +74,7 @@ let color_at t square : Piece.Color.t or_null =
   else Null
 ;;
 
-let king_square t color =
-  B.(kind_board t King land color_board t color) |> B.lowest_square
-;;
+let king_square t color = B.lowest_square (piece_board t #{ color; kind = King })
 
 let toggle t (piece : Piece.t) mask =
   let t =
