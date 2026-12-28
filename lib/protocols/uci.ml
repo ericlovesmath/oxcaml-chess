@@ -71,9 +71,10 @@ let rec apply (position @ local) moves =
     (match Movegen.find position token with
      | Null -> Error ("unrecognised move " ^ token)
      | This move ->
-       (* TODO: Not tail recursive to avoid locality issues, probably a real fix exists *)
-       let fen = apply (Position.make_move position move) rest in
-       fen)
+       let after = Position.make_move position move in
+       if Position.mover_in_check after
+       then Error ("illegal move " ^ token)
+       else apply after rest [@nontail])
 ;;
 
 let play fen moves =
@@ -212,6 +213,18 @@ let%expect_test "bad inputs" =
     > stop
     > kwyjibo
     >
+    > go
+    < info depth 4 score cp 0 nodes 0
+    < bestmove a1a1
+    |}]
+;;
+
+let%expect_test "a move that ignores a check is rejected" =
+  For_testing.simulate [ "position startpos moves e2e4 f7f6 d1h5 a7a6"; "go" ];
+  [%expect
+    {|
+    > position startpos moves e2e4 f7f6 d1h5 a7a6
+    < info string illegal move a7a6
     > go
     < info depth 4 score cp 0 nodes 0
     < bestmove a1a1
