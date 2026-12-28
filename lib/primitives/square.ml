@@ -9,13 +9,14 @@ let unsafe_of_int i = i
 let equal a b = a = b
 let all = List.init 64 ~f:unsafe_of_int
 let file_char t = Char.of_int_exn (Char.to_int 'a' + file t)
-let to_string t = sprintf "%c%d" (file_char t) (rank t + 1)
+let to_string t = [%string "%{file_char t#Char}%{rank t + 1#Int}"]
 let of_string s = List.find all ~f:(fun sq -> String.equal (to_string sq) s)
 
 let of_string_exn s =
   match of_string s with
   | Some sq -> sq
-  | None -> invalid_arg (sprintf "Square.of_string_exn: %S is not a square" s)
+  | None ->
+    invalid_arg [%string {|Square.of_string_exn: "%{String.escaped s}" is not a square|}]
 ;;
 
 let diagram ~f =

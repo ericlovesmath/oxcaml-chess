@@ -69,18 +69,18 @@ let rec apply position moves =
   | [] -> Ok position
   | token :: rest ->
     (match Movegen.find position token with
-     | Null -> Error ("unrecognised move " ^ token)
+     | Null -> Error [%string "unrecognised move %{token}"]
      | This move ->
        let after = Position.make_move position move in
        if Position.mover_in_check after
-       then Error ("illegal move " ^ token)
+       then Error [%string "illegal move %{token}"]
        else apply after rest)
 ;;
 
 let play fen moves =
   match Fen.to_position fen with
   | Ok position -> apply position moves
-  | Error message -> Error ("bad fen: " ^ message)
+  | Error message -> Error [%string "bad fen: %{message}"]
 ;;
 
 (* TODO: A forced mate should report [score mate <moves>] *)
@@ -91,7 +91,9 @@ let go ~choose ~depth position =
     | Null -> "0000"
     | This move -> Move.to_string move
   in
-  [ sprintf "info depth %d score cp %d nodes %d" depth score nodes; "bestmove " ^ best ]
+  [ [%string "info depth %{depth#Int} score cp %{score#Int} nodes %{nodes#Int}"]
+  ; [%string "bestmove %{best}"]
+  ]
 ;;
 
 type outcome =
@@ -110,7 +112,7 @@ let respond ~choose position command =
   | Set_position { fen; moves } ->
     (match play fen moves with
      | Ok position -> Continue (position, [])
-     | Error message -> Continue (position, [ "info string " ^ message ]))
+     | Error message -> Continue (position, [ [%string "info string %{message}"] ]))
 ;;
 
 let rec loop ~read_line ~write_line ~choose position =
@@ -148,10 +150,10 @@ module For_testing = struct
       | [] -> None
       | line :: rest ->
         remaining := rest;
-        print_endline ("> " ^ line);
+        print_endline [%string "> %{line}"];
         Some line
     in
-    let write_line line = print_endline ("< " ^ line) in
+    let write_line line = print_endline [%string "< %{line}"] in
     run ~read_line ~write_line ~choose
   ;;
 end

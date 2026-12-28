@@ -107,7 +107,7 @@ let kind_count t =
 
 let invariant t =
   let check condition message =
-    if not condition then failwith ("Board.invariant: " ^ message)
+    if not condition then failwith [%string "Board.invariant: %{message}"]
   in
   check (B.is_empty B.(t.#white land t.#black)) "a square is both white and black";
   check

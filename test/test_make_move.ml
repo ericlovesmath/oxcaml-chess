@@ -24,9 +24,9 @@ let show fen move =
   let before = Fen.to_position_exn fen in
   let after = apply before move in
   Position.invariant after;
-  printf "%s\n" (Move.to_string move);
+  print_endline (Move.to_string move);
   Test_positions.print_side_by_side (draw before fen) (draw after (Fen.of_position after));
-  printf "\n"
+  print_endline ""
 ;;
 
 let%expect_test "simple moves tested" =

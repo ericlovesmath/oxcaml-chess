@@ -131,12 +131,12 @@ let promote ~to_kind ~captured ~from ~to_ =
 let is_capture t = kind_index t captured_shift <> absent
 
 let to_string t =
-  Square.to_string (from t)
-  ^ Square.to_string (to_ t)
-  ^
-  match promotion t with
-  | Null -> ""
-  | This kind -> String.of_char (Piece.Kind.to_char kind)
+  let promotion =
+    match promotion t with
+    | Null -> ""
+    | This kind -> String.of_char (Piece.Kind.to_char kind)
+  in
+  [%string "%{from t#Square}%{to_ t#Square}%{promotion}"]
 ;;
 
 (* Standard algebraic notation *)
@@ -156,14 +156,10 @@ let san move =
     let promotion =
       match promotion move with
       | Null -> ""
-      | This kind -> sprintf "=%c" (Char.uppercase (Piece.Kind.to_char kind))
+      | This kind -> [%string "=%{Char.uppercase (Piece.Kind.to_char kind)#Char}"]
     in
-    sprintf
-      "%s%s%s%s"
-      mover
-      (if is_capture move then "x" else "")
-      (Square.to_string (to_ move))
-      promotion
+    let takes = if is_capture move then "x" else "" in
+    [%string "%{mover}%{takes}%{to_ move#Square}%{promotion}"]
 ;;
 
 let diagram ~color moves =

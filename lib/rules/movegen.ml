@@ -187,7 +187,7 @@ let show fen =
   moves
   |> List.map ~f:Move.san
   |> List.sort ~compare:String.compare
-  |> List.cons (Int.to_string (List.length moves) ^ " moves:")
+  |> List.cons [%string "%{List.length moves#Int} moves:"]
   |> String.concat ~sep:" "
   |> print_endline
 ;;

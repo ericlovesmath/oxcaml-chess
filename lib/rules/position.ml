@@ -17,7 +17,7 @@ let castling (t @ local) = t.castling
 let en_passant (t @ local) = t.en_passant
 let halfmove_clock (t @ local) = t.halfmove_clock
 let fullmove_number (t @ local) = t.fullmove_number
-let fail fmt = Printf.ksprintf (fun message -> failwith ("Position: " ^ message)) fmt
+let fail message = failwith [%string "Position: %{message}"]
 
 let check_en_passant board (to_move : Piece.Color.t) square =
   let target_rank, pawn_rank, pawn_color =
@@ -25,15 +25,14 @@ let check_en_passant board (to_move : Piece.Color.t) square =
     | White -> 5, 4, Piece.Color.Black
     | Black -> 2, 3, White
   in
-  let name = Square.to_string square in
   if Square.rank square <> target_rank
-  then fail "en passant square %s is on the wrong rank" name;
+  then fail [%string "en passant square %{square#Square} is on the wrong rank"];
   if Bitboard.mem (Board.occupancy board) square
-  then fail "en passant square %s is occupied" name;
+  then fail [%string "en passant square %{square#Square} is occupied"];
   let pawn = Square.create ~rank:pawn_rank ~file:(Square.file square) in
   if not
        (Bitboard.mem (Board.piece_board board #{ color = pawn_color; kind = Pawn }) pawn)
-  then fail "no pawn on %s to be captured en passant" (Square.to_string pawn)
+  then fail [%string "no pawn on %{pawn#Square} to be captured en passant"]
 ;;
 
 (* NOTE: Castling doesn't check if the king/rook has already moved *)
@@ -49,12 +48,12 @@ let check_castling board castling =
     let square = Square.create ~rank ~file in
     let piece : Piece.t = #{ color; kind } in
     if not (Bitboard.mem (Board.piece_board board piece) square)
-    then
+    then (
+      let right = Castling.(add none color side) in
+      let letter = Piece.to_char piece in
       fail
-        "castling right %s needs %c on %s"
-        Castling.(to_string (add none color side))
-        (Piece.to_char piece)
-        (Square.to_string square)
+        [%string
+          "castling right %{right#Castling} needs %{letter#Char} on %{square#Square}"])
   in
   if Castling.mem castling color side
   then (
@@ -67,14 +66,15 @@ let check_castling board castling =
 ;;
 
 let invariant (t @ local) =
-  (* Bound out of the local record *)
-  let local_ board = t.board in
-  let local_ to_move = t.to_move in
+  let board = t.board in
+  let to_move = t.to_move in
   Board.invariant board;
   List.iter Piece.Color.all ~f:(fun color ->
     let kings = Bitboard.count (Board.piece_board board #{ color; kind = King }) in
     if kings <> 1
-    then fail "%c has %d kings" (Piece.to_char #{ color; kind = King }) kings);
+    then (
+      let letter = Piece.to_char #{ color; kind = King } in
+      fail [%string "%{letter#Char} has %{kings#Int} kings"]));
   let back_ranks = Bitboard.(rank_mask 0 lor rank_mask 7) in
   if not (Bitboard.is_empty Bitboard.(Board.kind_board board Pawn land back_ranks))
   then fail "a pawn is on rank 1 or rank 8";
@@ -191,17 +191,17 @@ let en_passant_name = function
 
 let to_string (t @ local) =
   let annotations =
-    [ color_name t.to_move ^ " to move"
-    ; "castling " ^ Castling.to_string t.castling
-    ; "en passant " ^ en_passant_name t.en_passant
-    ; sprintf "halfmove %d" t.halfmove_clock
-    ; sprintf "fullmove %d" t.fullmove_number
+    [ [%string "%{color_name t.to_move} to move"]
+    ; [%string "castling %{t.castling#Castling}"]
+    ; [%string "en passant %{en_passant_name t.en_passant}"]
+    ; [%string "halfmove %{t.halfmove_clock#Int}"]
+    ; [%string "fullmove %{t.fullmove_number#Int}"]
     ]
   in
   let #(annotated, rest) =
     List.split_n (Square.diagram ~f:(Board.char_at t.board)) (List.length annotations)
   in
-  let annotate line annotation = sprintf "%s   %s" line annotation in
+  let annotate line annotation = [%string "%{line}   %{annotation}"] in
   String.concat_lines (List.map2_exn annotated annotations ~f:annotate @ rest)
 ;;
 

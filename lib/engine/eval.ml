@@ -166,7 +166,7 @@ let%expect_test "delta vs score check" =
   let row (kind, fen, uci) =
     let position = Fen.to_position_exn fen in
     match Movegen.find position uci with
-    | Null -> failwithf "%s is not legal in %s" uci fen ()
+    | Null -> failwith [%string "%{uci} is not legal in %{fen}"]
     | This move ->
       let before = score position in
       let delta = delta position move in

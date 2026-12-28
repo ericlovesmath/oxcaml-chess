@@ -1,7 +1,7 @@
 open Core
 open Chess_primitives
 
-let fail fmt = Printf.ksprintf (fun message -> failwith ("Fen: " ^ message)) fmt
+let fail message = failwith [%string "Fen: %{message}"]
 
 let rank_to_string board rank =
   List.init 8 ~f:(fun file -> Board.char_at board (Square.create ~rank ~file))
@@ -19,7 +19,7 @@ let of_board board =
 let color_kind_of_char c =
   match Piece.Kind.of_char c with
   | Some kind -> (if Char.is_uppercase c then Piece.Color.White else Black), kind
-  | None -> fail "%C is not a piece letter" c
+  | None -> fail [%string "'%{Char.escaped c}' is not a piece letter"]
 ;;
 
 (* One rank field expanded to one entry per file *)
@@ -35,13 +35,14 @@ let expand_rank field =
 let to_board_exn s =
   (* TODO: Use some kind of layout polymorphism so I don't have to rewrite all these *)
   let fields = String.split s ~on:'/' in
-  if List.length fields <> 8 then fail "expected eight ranks, got %d" (List.length fields);
+  let ranks = List.length fields in
+  if ranks <> 8 then fail [%string "expected eight ranks, got %{ranks#Int}"];
   let placements =
     List.concat_mapi fields ~f:(fun i field ->
       let rank = 7 - i in
       let files = expand_rank field in
-      if List.length files <> 8
-      then fail "rank %d has %d files" (rank + 1) (List.length files);
+      let width = List.length files in
+      if width <> 8 then fail [%string "rank %{rank + 1#Int} has %{width#Int} files"];
       List.filter_mapi files ~f:(fun file ->
         Option.map ~f:(fun (color, kind) -> color, kind, Square.create ~rank ~file)))
   in
@@ -56,40 +57,30 @@ let to_board_exn s =
 ;;
 
 let of_position pos =
-  String.concat
-    ~sep:" "
-    [ of_board (Position.board pos)
-    ; Piece.Color.to_string (Position.to_move pos)
-    ; Castling.to_string (Position.castling pos)
-    ; (match Position.en_passant pos with
-       | This square -> Square.to_string square
-       | Null -> "-")
-    ; Int.to_string (Position.halfmove_clock pos)
-    ; Int.to_string (Position.fullmove_number pos)
-    ]
+  let placement = of_board (Position.board pos) in
+  let side = Position.to_move pos in
+  let castling = Position.castling pos in
+  let en_passant =
+    match Position.en_passant pos with
+    | This square -> Square.to_string square
+    | Null -> "-"
+  in
+  let halfmove = Position.halfmove_clock pos in
+  let fullmove = Position.fullmove_number pos in
+  [%string
+    "%{placement} %{side#Piece.Color} %{castling#Castling} %{en_passant} %{halfmove#Int} \
+     %{fullmove#Int}"]
 ;;
 
-let castling_of_string s =
-  match Castling.of_string s with
-  | Some castling -> castling
-  | None -> fail "bad castling rights %S" s
+let parse_field name of_string s =
+  match of_string s with
+  | Some value -> value
+  | None -> fail [%string {|bad %{name} "%{String.escaped s}"|}]
 ;;
 
 let en_passant_of_string = function
   | "-" -> Null
-  | s ->
-    let square =
-      match Square.of_string s with
-      | Some square -> square
-      | None -> fail "bad en passant square %S" s
-    in
-    This square
-;;
-
-let int_of_string name s =
-  match Int.of_string_opt s with
-  | Some n -> n
-  | None -> fail "bad %s %S" name s
+  | s -> This (parse_field "en passant square" Square.of_string s)
 ;;
 
 let to_position s =
@@ -100,11 +91,11 @@ let to_position s =
         (Position.create_exn
            ~board:(to_board_exn placement)
            ~to_move:(Piece.Color.of_string side)
-           ~castling:(castling_of_string rights)
+           ~castling:(parse_field "castling rights" Castling.of_string rights)
            ~en_passant:(en_passant_of_string target)
-           ~halfmove_clock:(int_of_string "halfmove clock" halfmove)
-           ~fullmove_number:(int_of_string "fullmove number" fullmove))
-    | fields -> fail "expected six fields, got %d" (List.length fields)
+           ~halfmove_clock:(parse_field "halfmove clock" Int.of_string_opt halfmove)
+           ~fullmove_number:(parse_field "fullmove number" Int.of_string_opt fullmove))
+    | fields -> fail [%string "expected six fields, got %{List.length fields#Int}"]
   with
   | Failure message -> Error message
 ;;
@@ -122,7 +113,8 @@ let endgame = Test_positions.(placement endgame)
 let%expect_test "FEN and board" =
   List.iter [ startpos; kiwipete; endgame ] ~f:(fun fen ->
     print_endline (Board.to_string (to_board_exn fen));
-    printf "%s\n\n" fen);
+    print_endline fen;
+    print_endline "");
   [%expect
     {|
     8 r n b q k b n r
@@ -195,7 +187,7 @@ let%expect_test "malformed FEN tests" =
     ]
     ~f:(fun fen ->
       let result =
-        try "accepted " ^ of_board (to_board_exn fen) with
+        try [%string "accepted %{of_board (to_board_exn fen)}"] with
         | Failure msg -> msg
       in
       [%sexp { fen : string; result : string }])
@@ -218,9 +210,10 @@ let%expect_test "malformed FEN tests" =
 
 let%expect_test "FEN of starting position" =
   print_endline (of_position Position.start);
-  printf
-    "matches start: %b\n"
-    (String.equal (of_position Position.start) (startpos ^ " w KQkq - 0 1"));
+  let matches =
+    String.equal (of_position Position.start) [%string "%{startpos} w KQkq - 0 1"]
+  in
+  print_endline [%string "matches start: %{matches#Bool}"];
   [%expect
     {|
     rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
@@ -229,18 +222,22 @@ let%expect_test "FEN of starting position" =
 ;;
 
 let%expect_test "invalid records" =
+  let of_startpos fields = [%string "%{startpos} %{fields}"] in
   List.map
-    [ startpos ^ " w KQkq - 0"
-    ; startpos ^ " w KQkq - 0 1 x"
-    ; startpos ^ " x KQkq - 0 1"
-    ; startpos ^ " w KQkqx - 0 1"
-    ; startpos ^ " w KQkq e9 0 1"
-    ; startpos ^ " w KQkq - x 1"
-    ; startpos ^ " w KQkq - 0 x"
-    ; "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP w KQkq - 0 1"
-    ; "4k3/8/8/8/8/8/8/4K3 w KQkq - 0 1"
-    ; "4k3/8/8/4R3/8/8/8/4K3 w - - 0 1"
-    ]
+    (List.map
+       ~f:of_startpos
+       [ "w KQkq - 0"
+       ; "w KQkq - 0 1 x"
+       ; "x KQkq - 0 1"
+       ; "w KQkqx - 0 1"
+       ; "w KQkq e9 0 1"
+       ; "w KQkq - x 1"
+       ; "w KQkq - 0 x"
+       ]
+     @ [ "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP w KQkq - 0 1"
+       ; "4k3/8/8/8/8/8/8/4K3 w KQkq - 0 1"
+       ; "4k3/8/8/4R3/8/8/8/4K3 w - - 0 1"
+       ])
     ~f:(fun fen ->
       let result =
         match to_position fen with

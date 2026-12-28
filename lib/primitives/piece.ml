@@ -19,7 +19,7 @@ module Color = struct
   let of_string = function
     | "w" -> White
     | "b" -> Black
-    | s -> failwith ("Piece.Color: invalid color " ^ s)
+    | s -> failwith [%string "Piece.Color: invalid color %{s}"]
   ;;
 end
 

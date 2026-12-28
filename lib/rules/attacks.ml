@@ -96,7 +96,7 @@ let show pieces color =
         if is_attacked board square ~by:color then B.set acc square else acc)
   in
   Test_positions.print_side_by_side (Board.to_string board) (B.to_string attacked);
-  printf "\n"
+  print_endline ""
 ;;
 
 let%expect_test "knight moves" =
