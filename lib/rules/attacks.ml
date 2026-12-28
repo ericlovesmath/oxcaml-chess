@@ -39,54 +39,34 @@ let rook ~occupancy square =
 
 let queen ~occupancy square = B.(bishop ~occupancy square lor rook ~occupancy square)
 
-(* NOTE: Shortcircuiting the attack set computations actually doesn't help that much
-   because of (what I assume to be) branch prediction failures, since the filter is almost
-   always just showing unattacked positions. Measured no performance loss, not worth. *)
-
-let attackers_to board square ~by =
-  let occupancy = Board.occupancy board in
-  let[@inline] kind_board kind = Board.kind_board board kind in
-  let diagonal = B.(kind_board Bishop lor kind_board Queen) in
-  let straight = B.(kind_board Rook lor kind_board Queen) in
-  let attackers =
-    B.(
-      (* NOTE: the pawn direction is inverted on purpose. The White pawns attacking
-         [square] are the ones a Black pawn standing on [square] would attack. *)
-      pawn (Piece.Color.flip by) (of_square square)
-      land kind_board Pawn
-      lor (king square land kind_board King)
-      lor (knight square land kind_board Knight)
-      lor (bishop ~occupancy square land diagonal)
-      lor (rook ~occupancy square land straight))
-  in
-  B.(attackers land Board.color_board board by)
-;;
-
-let is_attacked board square ~by = not (B.is_empty (attackers_to board square ~by))
-
-let in_check board color =
-  is_attacked board (Board.king_square board color) ~by:(Piece.Color.flip color)
-;;
-
 (* For testing *)
-let board_of pieces =
+let parse pieces =
   List.map pieces ~f:(fun piece ->
     let letter = piece.[0] in
     let color = if Char.is_uppercase letter then Piece.Color.White else Black in
     let kind = Option.value_exn (Piece.Kind.of_char letter) in
     let square = Square.of_string_exn (String.drop_prefix piece 1) in
     color, kind, square)
-  |> Board.of_pieces
+;;
+
+let attacks_of ~occupancy (color, (kind : Piece.Kind.t), square) =
+  match kind with
+  | Pawn -> pawn color (B.of_square square)
+  | Knight -> knight square
+  | Bishop -> bishop ~occupancy square
+  | Rook -> rook ~occupancy square
+  | Queen -> queen ~occupancy square
+  | King -> king square
 ;;
 
 let show pieces color =
-  let board = board_of pieces in
+  let pieces = parse pieces in
+  let board = Board.of_pieces pieces in
   let attacked =
-    (List.fold [@kind value_or_null bits64])
-      Square.all
-      ~init:B.empty
-      ~f:(fun acc square ->
-        if is_attacked board square ~by:color then B.set acc square else acc)
+    pieces
+    |> List.filter ~f:(fun (owner, _, _) -> Piece.Color.equal owner color)
+    |> (List.fold [@kind value_or_null bits64]) ~init:B.empty ~f:(fun acc piece ->
+      B.(acc lor attacks_of ~occupancy:(Board.occupancy board) piece))
   in
   Test_positions.print_side_by_side (Board.to_string board) (B.to_string attacked);
   print_endline ""

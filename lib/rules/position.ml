@@ -17,6 +17,58 @@ let castling (t @ local) = t.castling
 let en_passant (t @ local) = t.en_passant
 let halfmove_clock (t @ local) = t.halfmove_clock
 let fullmove_number (t @ local) = t.fullmove_number
+
+(* NOTE: Shortcircuiting the attack set computations actually doesn't help that much
+   because of (what I assume to be) branch prediction failures, since the filter is almost
+   always just showing unattacked positions. Measured no performance loss, not worth. *)
+
+(** [occupancy] is not taken from [board], so that [is_legal] can look past a move *)
+let attackers_to board ~occupancy square ~by =
+  let[@inline] kind_board kind = Board.kind_board board kind in
+  let open Bitboard in
+  let diagonal = kind_board Bishop lor kind_board Queen in
+  let straight = kind_board Rook lor kind_board Queen in
+  let attackers =
+    (* NOTE: the pawn direction is inverted on purpose. The White pawns attacking [square]
+       are the ones a Black pawn standing on [square] would attack. *)
+    Attacks.pawn (Piece.Color.flip by) (of_square square)
+    land kind_board Pawn
+    lor (Attacks.king square land kind_board King)
+    lor (Attacks.knight square land kind_board Knight)
+    lor (Attacks.bishop ~occupancy square land diagonal)
+    lor (Attacks.rook ~occupancy square land straight)
+  in
+  attackers land Board.color_board board by
+;;
+
+let attacked_by board square ~by =
+  let occupancy = Board.occupancy board in
+  not (Bitboard.is_empty (attackers_to board ~occupancy square ~by))
+;;
+
+let is_attacked (t @ local) square =
+  attacked_by t.board square ~by:(Piece.Color.flip t.to_move)
+;;
+
+let in_check (t @ local) = is_attacked t (Board.king_square t.board t.to_move)
+
+let is_legal (t @ local) move =
+  let from = Move.from move in
+  let to_ = Move.to_ move in
+  let captured = Bitboard.of_square (Move.captured_square move) in
+  let occupancy =
+    Bitboard.(set (Board.occupancy t.board - of_square from - captured) to_)
+  in
+  let king =
+    match Move.moved move with
+    | King -> to_
+    | Pawn | Knight | Bishop | Rook | Queen -> Board.king_square t.board t.to_move
+  in
+  let attackers = attackers_to t.board ~occupancy king ~by:(Piece.Color.flip t.to_move) in
+  (* The board still holds the captured piece *)
+  Bitboard.(is_empty (attackers - captured))
+;;
+
 let fail message = failwith [%string "Position: %{message}"]
 
 let check_en_passant board (to_move : Piece.Color.t) square =
@@ -72,16 +124,13 @@ let invariant (t @ local) =
   then fail "a pawn is on rank 1 or rank 8";
   if t.halfmove_clock < 0 then fail "halfmove clock is negative";
   if t.fullmove_number < 1 then fail "fullmove number is below 1";
-  if Attacks.in_check board (Piece.Color.flip to_move)
+  if attacked_by board (Board.king_square board (Piece.Color.flip to_move)) ~by:to_move
   then fail "the side that just moved left its king in check";
   (match t.en_passant with
    | Null -> ()
    | This square -> check_en_passant board to_move square);
   check_castling board t.castling
 ;;
-
-let in_check (t @ local) = Attacks.in_check t.board t.to_move
-let mover_in_check (t @ local) = Attacks.in_check t.board (Piece.Color.flip t.to_move)
 
 (* TODO: Expose an unchecked version? *)
 let create_exn ~board ~to_move ~castling ~en_passant ~halfmove_clock ~fullmove_number =

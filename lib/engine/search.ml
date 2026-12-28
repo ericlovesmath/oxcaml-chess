@@ -65,9 +65,9 @@ let rec negamax (position @ local) node ~movelists =
     let mutable i = 0 in
     while bound < node.#beta && i < Movelist.length moves do
       let move = Movelist.get moves i in
-      let after = (Position.make_move [@alloc stack]) position move in
-      if not (Position.mover_in_check after)
+      if Position.is_legal position move
       then (
+        let after = (Position.make_move [@alloc stack]) position move in
         let delta = Eval.delta position move in
         let child = negamax after (child_of node ~bound ~delta) ~movelists in
         best <- improve best move ~child;

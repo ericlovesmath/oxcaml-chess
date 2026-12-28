@@ -34,11 +34,15 @@ val fullmove_number : t @ local -> int [@@zero_alloc strict]
 (** Validates legal game, *doesn't check if the position is reachable* in the first place *)
 val invariant : t @ local -> unit
 
+(** Does the opponent attack [square]? *)
+val is_attacked : t @ local -> Square.t -> bool
+[@@zero_alloc strict]
+
 (** Is side to move in check? *)
 val in_check : t @ local -> bool [@@zero_alloc strict]
 
-(** Did the side that just moved leave its own king attacked? (Illegal move) *)
-val mover_in_check : t @ local -> bool
+(** Does a pseudolegal move keep its own king safe? Answers without making the move. *)
+val is_legal : t @ local -> Move.t -> bool
 [@@zero_alloc strict]
 
 (** Applies [move], no checking invariants. The search uses [[@alloc stack]], while the

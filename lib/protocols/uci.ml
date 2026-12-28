@@ -72,10 +72,9 @@ let rec apply position moves =
     (match Movegen.find position token with
      | Null -> Error [%string "unrecognised move %{token}"]
      | This move ->
-       let after = Position.make_move position move in
-       if Position.mover_in_check after
-       then Error [%string "illegal move %{token}"]
-       else apply after rest)
+       if Position.is_legal position move
+       then apply (Position.make_move position move) rest
+       else Error [%string "illegal move %{token}"])
 ;;
 
 let play start moves =

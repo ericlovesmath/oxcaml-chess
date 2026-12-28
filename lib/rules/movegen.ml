@@ -114,10 +114,10 @@ let emit_pawns ~board ~to_move ~en_passant moves =
   emit_pawn ~board ~becomes:Passing ~delta:west_step B.(west land in_passing) moves
 ;;
 
-let rec none_attacked board ~by squares =
+let rec none_attacked (position @ local) squares =
   B.is_empty squares
-  || ((not (Attacks.is_attacked board (B.lowest_square squares) ~by))
-      && none_attacked board ~by (B.remove_lowest squares))
+  || ((not (Position.is_attacked position (B.lowest_square squares)))
+      && none_attacked position (B.remove_lowest squares))
 ;;
 
 let file_b = B.file_mask 1
@@ -127,16 +127,17 @@ let file_e = B.file_mask 4
 let file_f = B.file_mask 5
 let file_g = B.file_mask 6
 
-let emit_castle ~board ~to_move ~castling ~side moves =
+let emit_castle (position @ local) ~side moves =
+  let to_move = Position.to_move position in
   let #(between, crossed) =
     match (side : Castling.Side.t) with
     | Kingside -> #(B.(file_f lor file_g), B.(file_e lor file_f lor file_g))
     | Queenside -> #(B.(file_b lor file_c lor file_d), B.(file_c lor file_d lor file_e))
   in
   let back = B.rank_mask (Castling.home_rank to_move) in
-  if Castling.mem castling to_move side
-     && B.is_empty B.(between land back land Board.occupancy board)
-     && none_attacked board ~by:(Piece.Color.flip to_move) B.(crossed land back)
+  if Castling.mem (Position.castling position) to_move side
+     && B.is_empty B.(between land back land Board.occupancy (Position.board position))
+     && none_attacked position B.(crossed land back)
   then Movelist.push moves (Move.castle ~color:to_move ~side)
 ;;
 
@@ -144,7 +145,6 @@ let emit_castle ~board ~to_move ~castling ~side moves =
 let generate position ~into:moves =
   let board = Position.board position in
   let to_move = Position.to_move position in
-  let castling = Position.castling position in
   let en_passant = Position.en_passant position in
   Movelist.clear moves;
   emit_pawns ~board ~to_move ~en_passant moves;
@@ -153,8 +153,8 @@ let generate position ~into:moves =
   emit_kind ~board ~to_move ~kind:Rook moves;
   emit_kind ~board ~to_move ~kind:Queen moves;
   emit_kind ~board ~to_move ~kind:King moves;
-  emit_castle ~board ~to_move ~castling ~side:Kingside moves;
-  emit_castle ~board ~to_move ~castling ~side:Queenside moves
+  emit_castle position ~side:Kingside moves;
+  emit_castle position ~side:Queenside moves
 ;;
 
 let find (position @ local) token =

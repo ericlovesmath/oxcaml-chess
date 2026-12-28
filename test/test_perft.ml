@@ -30,9 +30,7 @@ let init () =
 let has_legal_move (position @ local) ~movelists =
   let moves = Iarray.get movelists 0 in
   Movegen.generate position ~into:moves;
-  Movelist.exists moves ~f:(fun move ->
-    move |> (Position.make_move [@alloc stack]) position |> Position.mover_in_check |> not)
-  [@nontail]
+  Movelist.exists moves ~f:(Position.is_legal position) [@nontail]
 ;;
 
 let record counts move (after @ local) ~movelists =
@@ -63,12 +61,12 @@ and visit (position @ local) moves i depth counts ~movelists =
   if i < Movelist.length moves
   then (
     let move = Movelist.get moves i in
-    let after = (Position.make_move [@alloc stack]) position move in
-    if not (Position.mover_in_check after)
-    then
+    if Position.is_legal position move
+    then (
+      let after = (Position.make_move [@alloc stack]) position move in
       if depth = 1
       then record counts move after ~movelists
-      else walk after (depth - 1) counts ~movelists;
+      else walk after (depth - 1) counts ~movelists);
     visit position moves (i + 1) depth counts ~movelists)
 ;;
 
