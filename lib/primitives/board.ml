@@ -119,25 +119,13 @@ let invariant t =
   check (kind_count t = B.count t.#occupancy) "two kinds share a square"
 ;;
 
-(* The FEN letter for a square, or ['.'] when it is empty *)
 let char_at t square =
   match kind_at t square, color_at t square with
   | This kind, This color -> Piece.to_char #{ color; kind }
   | _ -> '.'
 ;;
 
-let to_string t =
-  let render_line rank =
-    List.init 8 ~f:(fun file -> char_at t (Square.create ~rank ~file))
-    |> List.intersperse ~sep:' '
-    |> String.of_list
-    |> Printf.sprintf "%d %s" (rank + 1)
-  in
-  List.init 8 ~f:render_line
-  |> List.cons "  a b c d e f g h"
-  |> List.rev
-  |> String.concat_lines
-;;
+let to_string t = String.concat_lines (Square.diagram ~f:(char_at t))
 
 let start =
   let back_rank =

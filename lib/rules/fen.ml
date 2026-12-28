@@ -3,19 +3,12 @@ open Chess_primitives
 
 let fail fmt = Printf.ksprintf (fun message -> failwith ("Fen: " ^ message)) fmt
 
-(* TODO: I understand that I can't unbox an [or_null], maybe I need a refactor... *)
-let square_char board square =
-  match Board.kind_at board square, Board.color_at board square with
-  | This kind, This color -> Some (Piece.to_char #{ color; kind })
-  | _ -> None
-;;
-
 let rank_to_string board rank =
-  List.init 8 ~f:(fun file -> square_char board (Square.create ~rank ~file))
-  |> List.group ~break:(fun a b -> not (Option.is_none a && Option.is_none b))
+  List.init 8 ~f:(fun file -> Board.char_at board (Square.create ~rank ~file))
+  |> List.group ~break:(fun a b -> not (Char.equal a '.' && Char.equal b '.'))
   |> List.map ~f:(function
-    | None :: _ as empties -> Int.to_string (List.length empties)
-    | pieces -> String.of_list (List.filter_opt pieces))
+    | '.' :: _ as empties -> Int.to_string (List.length empties)
+    | pieces -> String.of_list pieces)
   |> String.concat
 ;;
 

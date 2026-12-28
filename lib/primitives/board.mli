@@ -31,7 +31,11 @@ val piece_board : t -> Piece.t -> Bitboard.t
 val occupancy : t -> Bitboard.t [@@zero_alloc strict]
 
 val kind_at : t -> Square.t -> Piece.Kind.t or_null [@@zero_alloc strict]
-val color_at : t -> Square.t -> Piece.Color.t or_null [@@zero_alloc strict]
+
+(** The FEN letter of the piece on a square, or ['.'] when it is empty *)
+val char_at : t -> Square.t -> char
+[@@zero_alloc strict]
+
 val king_square : t -> Piece.Color.t -> Square.t [@@zero_alloc strict]
 val toggle_piece : t -> Piece.t -> Square.t -> t [@@zero_alloc strict]
 

@@ -17,8 +17,14 @@ val file : t -> int [@@zero_alloc strict]
 val unsafe_of_int : int -> t
 [@@zero_alloc strict]
 
+(** The letter of the file, ['a'] to ['h'] *)
+val file_char : t -> char
+
 (** Algebraic notation, such as ["e4"] *)
 val to_string : t -> string
 
 val of_string : string -> t option
 val of_string_exn : string -> t
+
+(** The lines of a board drawn from White's side, with [f] choosing each square's symbol *)
+val diagram : f:(t -> char) -> string list

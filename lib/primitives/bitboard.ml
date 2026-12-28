@@ -63,16 +63,7 @@ let[@inline] shift t direction =
 ;;
 
 let to_string t =
-  let render_line rank =
-    List.init 8 ~f:(fun file -> if mem t (Square.create ~rank ~file) then 'x' else '.')
-    |> List.intersperse ~sep:' '
-    |> String.of_list
-    |> Printf.sprintf "%d %s" (rank + 1)
-  in
-  List.init 8 ~f:render_line
-  |> List.cons "  a b c d e f g h"
-  |> List.rev
-  |> String.concat_lines
+  Square.diagram ~f:(fun sq -> if mem t sq then 'x' else '.') |> String.concat_lines
 ;;
 
 let ( - ) a b = a land lnot b

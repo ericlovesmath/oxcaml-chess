@@ -197,12 +197,11 @@ let to_string (t @ local) =
     ; sprintf "fullmove %d" t.fullmove_number
     ]
   in
-  String.split_lines (Board.to_string t.board)
-  |> List.mapi ~f:(fun i line ->
-    match List.nth annotations i with
-    | Some annotation -> sprintf "%s   %s" line annotation
-    | None -> line)
-  |> String.concat_lines
+  let #(annotated, rest) =
+    List.split_n (Square.diagram ~f:(Board.char_at t.board)) (List.length annotations)
+  in
+  let annotate line annotation = sprintf "%s   %s" line annotation in
+  String.concat_lines (List.map2_exn annotated annotations ~f:annotate @ rest)
 ;;
 
 let put board color kind square =

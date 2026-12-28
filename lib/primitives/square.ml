@@ -8,13 +8,23 @@ let file t = t mod 8
 let unsafe_of_int i = i
 let equal a b = a = b
 let all = List.init 64 ~f:unsafe_of_int
-let to_string t = sprintf "%c%d" (Char.of_int_exn (Char.to_int 'a' + file t)) (rank t + 1)
+let file_char t = Char.of_int_exn (Char.to_int 'a' + file t)
+let to_string t = sprintf "%c%d" (file_char t) (rank t + 1)
 let of_string s = List.find all ~f:(fun sq -> String.equal (to_string sq) s)
 
 let of_string_exn s =
   match of_string s with
   | Some sq -> sq
   | None -> invalid_arg (sprintf "Square.of_string_exn: %S is not a square" s)
+;;
+
+let diagram ~f =
+  let line rank =
+    let squares = List.init 8 ~f:(fun file -> f (create ~rank ~file)) in
+    let squares = String.of_list (List.intersperse squares ~sep:' ') in
+    [%string "%{rank + 1#Int} %{squares}"]
+  in
+  List.rev ("  a b c d e f g h" :: List.init 8 ~f:line)
 ;;
 
 let%expect_test "testing of_string" =

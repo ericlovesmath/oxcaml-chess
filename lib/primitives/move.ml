@@ -139,8 +139,6 @@ let to_string t =
   | This kind -> String.of_char (Piece.Kind.to_char kind)
 ;;
 
-let file_char square = Char.of_int_exn (Char.to_int 'a' + Square.file square)
-
 (* Standard algebraic notation *)
 let san move =
   match kind move with
@@ -151,7 +149,8 @@ let san move =
   | Normal | Double_push | En_passant ->
     let mover =
       match moved move with
-      | Pawn -> if is_capture move then String.of_char (file_char (from move)) else ""
+      | Pawn ->
+        if is_capture move then String.of_char (Square.file_char (from move)) else ""
       | kind -> String.of_char (Char.uppercase (Piece.Kind.to_char kind))
     in
     let promotion =
@@ -179,16 +178,7 @@ let diagram ~color moves =
     | None when List.exists moves ~f:is_victim -> 'x'
     | None -> '.'
   in
-  let rank_line rank =
-    List.init 8 ~f:(fun file -> symbol (Square.create ~rank ~file))
-    |> List.intersperse ~sep:' '
-    |> String.of_list
-    |> sprintf "%d %s" (rank + 1)
-  in
-  List.init 8 ~f:rank_line
-  |> List.cons "  a b c d e f g h"
-  |> List.rev
-  |> String.concat_lines
+  Square.diagram ~f:symbol |> String.concat_lines
 ;;
 
 let sq = Square.of_string_exn
