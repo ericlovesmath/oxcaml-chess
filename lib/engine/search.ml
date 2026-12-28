@@ -12,7 +12,6 @@ type result =
   #{ score : i64
    ; move : (Move.t Option_u.t[@kind bits64])
    ; nodes : i64
-   ; leaves : i64
    }
 
 (** Arbitrarily high score for checkmates, but faster checkmates are better *)
@@ -47,11 +46,10 @@ let child_of node ~bound ~delta =
 (** Folds a searched [child] into [best] *)
 let improve best move ~child =
   let nodes = best.#nodes + child.#nodes in
-  let leaves = best.#leaves + child.#leaves in
   let score = -child.#score in
   if score > best.#score
-  then #{ score; move = (Option_u.some [@kind bits64]) move; nodes; leaves }
-  else #{ best with nodes; leaves }
+  then #{ score; move = (Option_u.some [@kind bits64]) move; nodes }
+  else #{ best with nodes }
 ;;
 
 (* TODO: We do not check terminal checks very well, which is a problem... need to fix with
@@ -60,22 +58,13 @@ let improve best move ~child =
     holds one for each ply. *)
 let rec negamax (position @ local) node ~movelists =
   if node.#depth = #0L
-  then
-    #{ score = node.#score
-     ; move = (Option_u.none [@kind bits64]) ()
-     ; nodes = #1L
-     ; leaves = #1L
-     }
+  then #{ score = node.#score; move = (Option_u.none [@kind bits64]) (); nodes = #1L }
   else (
     let moves = Iarray.get movelists (I64.to_int_trunc node.#ply) in
     Movegen.generate position ~into:moves;
     Movelist.sort moves ~score:Move_order.score;
     let mutable best =
-      #{ score = -inf
-       ; move = (Option_u.none [@kind bits64]) ()
-       ; nodes = #1L
-       ; leaves = #0L
-       }
+      #{ score = -inf; move = (Option_u.none [@kind bits64]) (); nodes = #1L }
     in
     let mutable bound = node.#alpha in
     let mutable i = #0L in

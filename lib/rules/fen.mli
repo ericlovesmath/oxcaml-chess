@@ -1,13 +1,5 @@
 (** Forsyth-Edwards Notation *)
 
-open Chess_primitives
-
-(** FEN of [Board.t] *)
-val of_board : Board.t -> string
-
-(** Converts FEN to [Board.t] *)
-val to_board_exn : string -> Board.t
-
 val of_position : Position.t @ local -> string
 
 (** Parses all six FEN fields, or describes why they are invalid *)

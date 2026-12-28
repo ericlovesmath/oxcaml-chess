@@ -6,9 +6,14 @@ module Color : sig
   type t =
     | White
     | Black
-  [@@deriving enumerate, equal, string]
+  [@@deriving enumerate, equal]
 
   val flip : t -> t [@@zero_alloc strict]
+
+  (** FEN field ["w"] or ["b"] *)
+  val to_string : t -> string
+
+  val of_string : string -> t option
 end
 
 module Kind : sig

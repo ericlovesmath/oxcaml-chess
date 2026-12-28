@@ -25,8 +25,5 @@ val midgame : string
 (** Kings and rooks alone on the back rank *)
 val castling_back_rank : string
 
-(** The piece-placement field alone, for board-level round trips *)
-val placement : string -> string
-
 (** Prints two diagrams next to each other. Raises if their heights differ. *)
 val print_side_by_side : string -> string -> unit

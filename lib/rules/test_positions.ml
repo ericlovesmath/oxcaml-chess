@@ -15,5 +15,3 @@ let print_side_by_side left right =
     ~f:(fun left right ->
       print_endline [%string "  %{String.pad_right left ~len:17}   %{right}"])
 ;;
-
-let placement fen = String.take_while fen ~f:(Fn.non Char.is_whitespace)

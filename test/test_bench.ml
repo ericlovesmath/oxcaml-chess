@@ -16,13 +16,12 @@ let san (move : (Move.t Option_u.t[@kind bits64])) =
 let measure (name, fen, depth) =
   let position = Fen.to_position_exn fen in
   let before = Gc.allocated_words () in
-  let #{ Search.score; move; nodes; leaves } = Search.search position ~depth in
+  let #{ Search.score; move; nodes } = Search.search position ~depth in
   let words = Gc.allocated_words () - before in
   [%sexp
     { position = (name : string)
     ; depth : int
     ; nodes : I64.t
-    ; leaves : I64.t
     ; words : int
     ; score : I64.t
     ; move = (san move : string)
@@ -40,13 +39,13 @@ let%expect_test "search work per position" =
   |> Expectable.print;
   [%expect
     {|
-    ┌──────────┬───────┬───────┬────────┬───────┬───────┬──────┐
-    │ position │ depth │ nodes │ leaves │ words │ score │ move │
-    ├──────────┼───────┼───────┼────────┼───────┼───────┼──────┤
-    │ startpos │ 4     │ 25332 │ 22441  │ 2069  │   0   │ Nc3  │
-    │ kiwipete │ 4     │  6191 │  4040  │ 2069  │  70   │ Bxa6 │
-    │ midgame  │ 4     │ 16398 │ 13187  │ 2069  │ -90   │ Nd5  │
-    │ endgame  │ 5     │  7760 │  6605  │ 2586  │ 110   │ Rxf4 │
-    └──────────┴───────┴───────┴────────┴───────┴───────┴──────┘
+    ┌──────────┬───────┬───────┬───────┬───────┬──────┐
+    │ position │ depth │ nodes │ words │ score │ move │
+    ├──────────┼───────┼───────┼───────┼───────┼──────┤
+    │ startpos │ 4     │ 25332 │ 2069  │   0   │ Nc3  │
+    │ kiwipete │ 4     │  6191 │ 2069  │  70   │ Bxa6 │
+    │ midgame  │ 4     │ 16398 │ 2069  │ -90   │ Nd5  │
+    │ endgame  │ 5     │  7760 │ 2586  │ 110   │ Rxf4 │
+    └──────────┴───────┴───────┴───────┴───────┴──────┘
     |}]
 ;;

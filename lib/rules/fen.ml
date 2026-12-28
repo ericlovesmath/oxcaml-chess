@@ -95,7 +95,7 @@ let to_position s =
       Ok
         (Position.create_exn
            ~board:(to_board_exn placement)
-           ~to_move:(Piece.Color.of_string side)
+           ~to_move:(parse_field "side to move" Piece.Color.of_string side)
            ~castling:(castling_of_string rights)
            ~en_passant:(en_passant_of_string target)
            ~halfmove_clock:(parse_field "halfmove clock" Int.of_string_opt halfmove)
@@ -111,9 +111,11 @@ let to_position_exn s =
   | Error message -> failwith message
 ;;
 
-let startpos = Test_positions.(placement startpos)
-let kiwipete = Test_positions.(placement kiwipete)
-let endgame = Test_positions.(placement endgame)
+(* The piece-placement field alone, for board-level round trips *)
+let placement fen = String.take_while fen ~f:(Fn.non Char.is_whitespace)
+let startpos = placement Test_positions.startpos
+let kiwipete = placement Test_positions.kiwipete
+let endgame = placement Test_positions.endgame
 
 let%expect_test "FEN and board" =
   List.iter [ startpos; kiwipete; endgame ] ~f:(fun fen ->
@@ -258,7 +260,7 @@ let%expect_test "invalid records" =
     ├────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
     │ rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0     │ Fen: expected six fields, got 5                           │
     │ rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1 x │ Fen: expected six fields, got 7                           │
-    │ rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR x KQkq - 0 1   │ Piece.Color: invalid color x                              │
+    │ rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR x KQkq - 0 1   │ Fen: bad side to move "x"                                 │
     │ rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkqx - 0 1  │ Fen: bad castling rights "KQkqx"                          │
     │ rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq e9 0 1  │ Fen: bad en passant square "e9"                           │
     │ rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - x 1   │ Fen: bad halfmove clock "x"                               │
