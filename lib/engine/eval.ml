@@ -124,8 +124,7 @@ let rec sum_squares piece squares acc =
     sum_squares piece (B.remove_lowest squares) (acc + value_to_owner piece square))
 ;;
 
-(* NOTE: not [List.fold], whose [~f] would capture [board] and [color]. That closure is a
-   heap allocation, and [score] is [zero_alloc strict]. *)
+(* TODO: Probably [Ox.Slice] over an array at some point instead of doing this *)
 let rec sum_kinds board color kinds acc =
   match kinds with
   | [] -> acc

@@ -2,9 +2,9 @@
 
 open Chess_primitives
 
-(* NOTE: If unboxing [Position.t] is significantly more efficient, we will do so, but
-   right now I'm running into too many OxCaml issues that I don't care to fix. I think
-   just using [local] allocations for everything will be more than enough. *)
+(* NOTE: Boxed on purpose, with [local] allocations keeping it off the heap. Unboxing it
+   was measured and lost: search is recursive and can't be inlined, so every call had to
+   spill and reload all 20 components. *)
 
 type t
 
@@ -24,7 +24,7 @@ val board : t @ local -> Board.t [@@zero_alloc strict]
 val to_move : t @ local -> Piece.Color.t [@@zero_alloc strict]
 val castling : t @ local -> Castling.t [@@zero_alloc strict]
 
-(** The square a capturing pawn moves [i] to, *not* the square of the pawn it captures *)
+(** The square a capturing pawn moves to, *not* the square of the pawn it captures *)
 val en_passant : t @ local -> Square.t or_null
 [@@zero_alloc strict]
 

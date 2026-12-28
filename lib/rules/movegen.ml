@@ -165,7 +165,6 @@ let fill position moves =
 (* TODO: Generate legally, not pseudolegally, which would be faster... *)
 let generate position = exclave_ Movelist.build (fill position)
 
-(* TODO: [Move.to_string] allocates a string per candidate, avoid? *)
 let find (position @ local) token =
   Movelist.find (generate position) ~f:(fun move ->
     String.equal (Move.to_string move) token)
@@ -180,11 +179,7 @@ let to_list (moves @ local) =
 
 (** Visualization of [fen] position and available moves *)
 let show fen =
-  let position =
-    match Fen.to_position fen with
-    | Ok position -> position
-    | Error message -> failwith message
-  in
+  let position = Fen.to_position_exn fen in
   let moves = to_list (generate position) in
   List.iter2_exn
     (String.split_lines (Board.to_string (Position.board position)))

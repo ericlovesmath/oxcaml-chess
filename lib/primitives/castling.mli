@@ -19,8 +19,6 @@ val remove : t -> Piece.Color.t -> Side.t -> t [@@zero_alloc strict]
 val remove_color : t -> Piece.Color.t -> t
 [@@zero_alloc strict]
 
-val equal : t -> t -> bool [@@zero_alloc strict]
-
 (** FEN field ["KQkq"] or ["-"] *)
 val to_string : t -> string
 

@@ -129,7 +129,6 @@ let promote ~to_kind ~captured ~from ~to_ =
 ;;
 
 let is_capture t = kind_index t captured_shift <> absent
-let equal (a : int) (b : int) = a = b
 
 let to_string t =
   Square.to_string (from t)

@@ -26,7 +26,6 @@ let mem t color side = t land bit color side <> 0
 let add t color side = t lor bit color side
 let remove t color side = t land lnot (bit color side)
 let remove_color t color = remove (remove t color Kingside) color Queenside
-let equal (a : int) (b : int) = a = b
 
 let all_rights =
   List.concat_map Piece.Color.all ~f:(fun color ->

@@ -6,7 +6,7 @@ open Chess_rules
 (** Value of a position *)
 val score : Position.t @ local -> int [@@zero_alloc strict]
 
-(** Change in [score] afterove] is applied to [position] *)
+(** Change in [score] after [move] is applied to [position] *)
 val delta : Position.t @ local -> Move.t -> int
 [@@zero_alloc strict]
 

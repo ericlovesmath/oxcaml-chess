@@ -10,7 +10,7 @@ val to_board_exn : string -> Board.t
 
 val of_position : Position.t @ local -> string
 
-(** TODO: [Position.t] is boxed so it can be in a [result], may need to update *)
+(** Parses all six FEN fields, or describes why they are invalid *)
 val to_position : string -> (Position.t, string) result
 
 (** [to_position], raising [Failure] with the parse error instead *)

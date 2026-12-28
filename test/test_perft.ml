@@ -6,12 +6,6 @@ open Oxcaml_chess
    legal moves, and we will use it as a reference to validate that our pseudo legal move
    generation and attack filtering works correctly. *)
 
-let position_of fen =
-  match Fen.to_position fen with
-  | Ok position -> position
-  | Error message -> failwith message
-;;
-
 type counts =
   { mutable nodes : int
   ; mutable captures : int
@@ -70,7 +64,7 @@ and visit (position @ local) moves i depth counts =
 ;;
 
 let table fen ~depths =
-  let position = position_of fen in
+  let position = Fen.to_position_exn fen in
   List.init depths ~f:(fun i ->
     let depth = i + 1 in
     let counts = init () in

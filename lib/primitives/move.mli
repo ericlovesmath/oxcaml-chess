@@ -1,16 +1,14 @@
 (** A move, packed into a single immediate
 
-    NOTE: Originally [move] was planned to be an unboxed record of its components, which
-    would be more typesafe. However, the record isn't a [value] and I'd like to use some
-    arrays of moves and other nice data structures, and this immediate representation is
-    much smaller. If I become really bogged down with bugs though... *)
+    NOTE: An unboxed record of the components would be more typesafe, and could still be
+    stored in arrays. However, it isn't a [value], so it can't go in an [or_null] or a
+    list, and this immediate representation is much smaller. *)
 
 type kind =
   | Normal
   | Double_push
   | En_passant
   | Castle
-[@@deriving equal]
 
 type t : immediate
 
@@ -63,7 +61,6 @@ val promote
 [@@zero_alloc strict]
 
 val is_capture : t -> bool [@@zero_alloc strict]
-val equal : t -> t -> bool [@@zero_alloc strict]
 
 (** UCI syntax long algebraic string output, e.g. ["e2e4"], ["a7a8q"] *)
 val to_string : t -> string

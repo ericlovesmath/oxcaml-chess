@@ -4,7 +4,7 @@ open Chess_primitives
 
 (** Pseudolegal moves for the side to move.
 
-    NOTE: No [zero_alloc] annotation, for the reason given on [Movelist.create]. *)
+    NOTE: No [zero_alloc] annotation, for the reason given on [Movelist.build]. *)
 val generate : Position.t @ local -> Movelist.t @ local unique
 
 (** Find move associated with UCI move at given position *)
