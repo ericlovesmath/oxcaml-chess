@@ -9,6 +9,11 @@ end
 
 type t = int
 
+let home_rank : Piece.Color.t -> int = function
+  | White -> 0
+  | Black -> 7
+;;
+
 let bit (color : Piece.Color.t) (side : Side.t) =
   let index =
     match color, side with

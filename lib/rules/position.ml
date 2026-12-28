@@ -39,13 +39,7 @@ let check_en_passant board (to_move : Piece.Color.t) square =
 let check_castling board castling =
   let%with.tilde color = List.iter Piece.Color.all in
   let%with.tilde side = List.iter Castling.Side.all in
-  let needs kind file =
-    let rank =
-      match color with
-      | White -> 0
-      | Black -> 7
-    in
-    let square = Square.create ~rank ~file in
+  let needs kind square =
     let piece : Piece.t = #{ color; kind } in
     if not (Bitboard.mem (Board.piece_board board piece) square)
     then (
@@ -57,12 +51,10 @@ let check_castling board castling =
   in
   if Castling.mem castling color side
   then (
-    needs King 4;
-    needs
-      Rook
-      (match side with
-       | Kingside -> 7
-       | Queenside -> 0))
+    let castle = Move.castle ~color ~side in
+    let #(rook, _) = Move.castle_rook castle in
+    needs King (Move.from castle);
+    needs Rook rook)
 ;;
 
 let invariant (t @ local) =

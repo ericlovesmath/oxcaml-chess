@@ -135,12 +135,7 @@ let emit_castle ~board ~to_move ~castling ~side moves =
     | Kingside -> #(B.(file_f lor file_g), B.(file_e lor file_f lor file_g))
     | Queenside -> #(B.(file_b lor file_c lor file_d), B.(file_c lor file_d lor file_e))
   in
-  let back =
-    B.rank_mask
-      (match (to_move : Piece.Color.t) with
-       | White -> 0
-       | Black -> 7)
-  in
+  let back = B.rank_mask (Castling.home_rank to_move) in
   if Castling.mem castling to_move side
      && B.is_empty B.(between land back land Board.occupancy board)
      && none_attacked board ~by:(Piece.Color.flip to_move) B.(crossed land back)

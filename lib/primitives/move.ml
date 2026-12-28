@@ -104,12 +104,8 @@ let en_passant ~from ~to_ =
   create ~from ~to_ ~moved:Pawn ~captured:(This Pawn) ~promotion:Null ~kind:En_passant
 ;;
 
-let castle ~(color : Piece.Color.t) ~(side : Castling.Side.t) =
-  let rank =
-    match color with
-    | White -> 0
-    | Black -> 7
-  in
+let castle ~color ~(side : Castling.Side.t) =
+  let rank = Castling.home_rank color in
   let to_file =
     match side with
     | Kingside -> 6
