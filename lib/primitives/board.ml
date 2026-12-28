@@ -148,17 +148,18 @@ let char_at t square =
 let to_string t = String.concat_lines (Square.diagram ~f:(char_at t))
 
 let start =
-  let back : Piece.Kind.t list =
-    [ Rook; Knight; Bishop; Queen; King; Bishop; Knight; Rook ]
-  in
-  let pawns = List.map back ~f:(fun _ -> Piece.Kind.Pawn) in
-  let place (color : Piece.Color.t) rank kinds =
-    List.mapi kinds ~f:(fun file kind ->
-      { piece = #{ color; kind }; square = Square.create ~rank ~file })
-  in
-  [ place White 0 back; place White 1 pawns; place Black 6 pawns; place Black 7 back ]
-  |> List.concat
-  |> of_pieces
+  let ranks a b = B.(rank_mask a lor rank_mask b) in
+  let back_files a b = B.(ranks 0 7 land (file_mask a lor file_mask b)) in
+  #{ pawns = ranks 1 6
+   ; knights = back_files 1 6
+   ; bishops = back_files 2 5
+   ; rooks = back_files 0 7
+   ; queens = back_files 3 3
+   ; kings = back_files 4 4
+   ; white = ranks 0 1
+   ; black = ranks 6 7
+   ; occupancy = B.(ranks 0 1 lor ranks 6 7)
+   }
 ;;
 
 let sq = Square.of_string_exn

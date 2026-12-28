@@ -56,19 +56,15 @@ let record counts move (after @ local) ~movelists =
 let rec walk (position @ local) depth counts ~movelists =
   let moves = Iarray.get movelists depth in
   Movegen.generate position ~into:moves;
-  visit position moves #0L depth counts ~movelists
-
-and visit (position @ local) moves i depth counts ~movelists =
-  if I64.O.(i < Movelist.length moves)
-  then (
+  for%loop.I64 i = #0L to (Movelist.length moves [@for.exclusive]) do
     let move = Movelist.get moves i in
     if Position.is_legal position move
     then (
       let after = (Position.make_move [@alloc stack]) position move in
       if depth = 1
-      then record counts move after ~movelists
-      else walk after (depth - 1) counts ~movelists);
-    visit position moves I64.O.(i + #1L) depth counts ~movelists)
+      then record counts move after ~movelists [@nontail]
+      else walk after (depth - 1) counts ~movelists [@nontail])
+  done
 ;;
 
 let table fen ~depths =

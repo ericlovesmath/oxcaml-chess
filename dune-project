@@ -24,6 +24,7 @@
   ox
   unboxed_datatypes
   ppx_jane
+  ppx_for_loop
   ppx_with
   ppx_ox
   expectable

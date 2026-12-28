@@ -50,41 +50,38 @@ let ray square (direction : B.Direction.t) =
 [@@inline]
 ;;
 
-let union_directions list ~f =
-  list
-  |> (List.map [@kind value_or_null bits64]) ~f
-  |> (List.fold [@kind bits64 bits64]) ~init:B.empty ~f:B.( lor )
+let directions = Iarray.of_list B.Direction.all
+
+let union steps ~f =
+  (Iarray.fold [@kind value_or_null bits64]) steps ~init:B.empty ~f:(fun acc step ->
+    B.(acc lor f step))
 ;;
 
-let kings =
-  init ~f:(fun square ->
-    union_directions B.Direction.all ~f:(B.shift (B.of_square square)))
-;;
-
+let kings = init ~f:(fun square -> union directions ~f:(B.shift (B.of_square square)))
 let king square = [%addr.imm.unsafe !(kings.(Square.to_i64 square))] [@@inline]
 
-let hops : (B.Direction.t * B.Direction.t) list =
-  [ North_east, North
-  ; North_east, East
-  ; South_east, East
-  ; South_east, South
-  ; South_west, South
-  ; South_west, West
-  ; North_west, West
-  ; North_west, North
-  ]
+let hops : (B.Direction.t * B.Direction.t) iarray =
+  [: North_east, North
+   ; North_east, East
+   ; South_east, East
+   ; South_east, South
+   ; South_west, South
+   ; South_west, West
+   ; North_west, West
+   ; North_west, North
+  :]
 ;;
 
 let knights =
   init ~f:(fun square ->
     let b = B.of_square square in
-    union_directions hops ~f:(fun (d, d') -> B.shift (B.shift b d) d'))
+    union hops ~f:(fun (d, d') -> B.shift (B.shift b d) d'))
 ;;
 
 let knight square = [%addr.imm.unsafe !(knights.(Square.to_i64 square))] [@@inline]
 
 let%expect_test "every ray out of a square" =
-  let star square = union_directions B.Direction.all ~f:(ray square) in
+  let star square = union directions ~f:(ray square) in
   let test square =
     square |> Square.of_string_exn |> star |> B.to_string |> print_endline
   in

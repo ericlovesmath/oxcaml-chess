@@ -3,6 +3,6 @@
  (private_modules tables)
  (libraries chess_primitives core expectable ox unboxed_datatypes)
  (preprocess
-  (pps ppx_jane ppx_ox ppx_with))
+  (pps ppx_jane ppx_for_loop ppx_ox ppx_with))
  (inline_tests
   (flags -source-tree-root .)))

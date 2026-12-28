@@ -52,8 +52,7 @@ let exists (t @ local read) ~(f @ local) = (Option_u.is_some [@kind bits64]) (fi
 (** Insertion sort, descending *)
 let sort (t @ local) ~(score @ local) =
   let entries = t.entries in
-  let mutable i = #0L in
-  while i < t.length do
+  for%loop.I64 i = #0L to (t.length [@for.exclusive]) do
     let move = [%addr !(entries.(i).#move)] in
     let entry = #{ score = score move; move } in
     let mutable j = i in
@@ -61,8 +60,7 @@ let sort (t @ local) ~(score @ local) =
       [%addr entries.(j) := !(entries.(j - #1L))];
       j <- j - #1L
     done;
-    [%addr entries.(j) := entry];
-    i <- i + #1L
+    [%addr entries.(j) := entry]
   done
 ;;
 
@@ -77,7 +75,7 @@ let%expect_test "out of bounds raises" =
   let a1 = Square.create ~rank:0 ~file:0 in
   let push () = push t (Move.quiet ~moved:Pawn ~from:a1 ~to_:a1) in
   let fill () =
-    while length t < I64.of_int capacity do
+    for _ = 1 to capacity do
       push ()
     done
   in
