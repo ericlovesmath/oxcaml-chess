@@ -25,9 +25,13 @@ val board : t @ local -> Board.t [@@zero_alloc strict]
 val to_move : t @ local -> Piece.Color.t [@@zero_alloc strict]
 val castling : t @ local -> Castling.t [@@zero_alloc strict]
 
-(** The square a capturing pawn moves to, *not* the square of the pawn it captures *)
-val en_passant : t @ local -> (Square.t Option_u.t[@kind bits64])
+(** The square a capturing pawn moves to, *not* the square of the pawn it captures. Empty
+    unless the last move was a double push. *)
+val en_passant : t @ local -> Bitboard.t
 [@@zero_alloc strict]
+
+(** The en passant FEN field, a square or ["-"] *)
+val en_passant_to_string : t @ local -> string
 
 val halfmove_clock : t @ local -> int [@@zero_alloc strict]
 val fullmove_number : t @ local -> int [@@zero_alloc strict]

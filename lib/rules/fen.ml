@@ -56,11 +56,7 @@ let of_position pos =
   let placement = of_board (Position.board pos) in
   let side = Position.to_move pos in
   let castling = Position.castling pos in
-  let en_passant =
-    match Position.en_passant pos with
-    | T #(None, _) -> "-"
-    | T #(Some, square) -> Square.to_string square
-  in
+  let en_passant = Position.en_passant_to_string pos in
   let halfmove = Position.halfmove_clock pos in
   let fullmove = Position.fullmove_number pos in
   [%string
@@ -84,6 +80,14 @@ let en_passant_of_string = function
     square
 ;;
 
+let castling_of_string s : Castling.t =
+  match Castling.of_string s with
+  | T #(Some, castling) -> castling
+  | T #(None, _) ->
+    (match fail_field "castling rights" s with
+     | (_ : Nothing.t) -> .)
+;;
+
 let to_position s =
   try
     match String.split s ~on:' ' with
@@ -92,7 +96,7 @@ let to_position s =
         (Position.create_exn
            ~board:(to_board_exn placement)
            ~to_move:(Piece.Color.of_string side)
-           ~castling:(parse_field "castling rights" Castling.of_string rights)
+           ~castling:(castling_of_string rights)
            ~en_passant:(en_passant_of_string target)
            ~halfmove_clock:(parse_field "halfmove clock" Int.of_string_opt halfmove)
            ~fullmove_number:(parse_field "fullmove number" Int.of_string_opt fullmove))

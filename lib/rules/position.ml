@@ -6,7 +6,7 @@ type t =
   { board : Board.t
   ; to_move : Piece.Color.t
   ; castling : Castling.t
-  ; en_passant : (Square.t Option_u.t[@kind bits64]) @@ global
+  ; en_passant : Bitboard.t
   ; halfmove_clock : int
   ; fullmove_number : int
   }
@@ -127,14 +127,18 @@ let invariant (t @ local) =
   if t.fullmove_number < 1 then fail "fullmove number is below 1";
   if attacked_by board (Board.king_square board (Piece.Color.flip to_move)) ~by:to_move
   then fail "the side that just moved left its king in check";
-  (match t.en_passant with
-   | T #(None, _) -> ()
-   | T #(Some, square) -> check_en_passant board to_move square);
+  if not (Bitboard.is_empty t.en_passant)
+  then check_en_passant board to_move (Bitboard.lowest_square t.en_passant);
   check_castling board t.castling
 ;;
 
 (* TODO: Expose an unchecked version? *)
 let create_exn ~board ~to_move ~castling ~en_passant ~halfmove_clock ~fullmove_number =
+  let en_passant =
+    match (en_passant : (Square.t Option_u.t[@kind bits64])) with
+    | T #(None, _) -> Bitboard.empty
+    | T #(Some, square) -> Bitboard.of_square square
+  in
   let t = { board; to_move; castling; en_passant; halfmove_clock; fullmove_number } in
   invariant t;
   t
@@ -148,26 +152,6 @@ let start =
     ~en_passant:((Option_u.none [@kind bits64]) ())
     ~halfmove_clock:0
     ~fullmove_number:1
-;;
-
-(* The square a double push passes over, one step ahead of where the pawn began *)
-let skipped_square (color : Piece.Color.t) ~from =
-  let forward : Bitboard.Direction.t =
-    match color with
-    | White -> North
-    | Black -> South
-  in
-  Square.unsafe_offset from (Bitboard.Direction.delta forward)
-;;
-
-(* A move touching a corner (as origin or destination) removed castling rights there *)
-let revoke_at castling square =
-  match Square.rank square, Square.file square with
-  | 0, 0 -> Castling.remove castling White Queenside
-  | 0, 7 -> Castling.remove castling White Kingside
-  | 7, 0 -> Castling.remove castling Black Queenside
-  | 7, 7 -> Castling.remove castling Black Kingside
-  | _, _ -> castling
 ;;
 
 let%template make_move (t @ local) move =
@@ -200,16 +184,16 @@ let%template make_move (t @ local) move =
   { board
   ; to_move = them
   ; castling =
-      (let castling =
+      (let left =
          match moved with
-         | King -> Castling.remove_color t.castling us
-         | Pawn | Knight | Bishop | Rook | Queen -> t.castling
+         | King -> Bitboard.rank_mask (Castling.home_rank us)
+         | Pawn | Knight | Bishop | Rook | Queen -> Bitboard.of_square from
        in
-       revoke_at (revoke_at castling from) to_)
+       Castling.revoke t.castling (Bitboard.set left to_))
   ; en_passant =
       (match Move.kind move with
-       | Double_push -> (Option_u.some [@kind bits64]) (skipped_square us ~from)
-       | Normal | En_passant | Castle -> (Option_u.none [@kind bits64]) ())
+       | Double_push -> Bitboard.(shift (of_square from) (Direction.forward us))
+       | Normal | En_passant | Castle -> Bitboard.empty)
   ; halfmove_clock =
       (if Piece.Kind.equal moved Pawn || Move.is_capture move
        then 0
@@ -231,17 +215,17 @@ let color_name (color : Piece.Color.t) =
   | Black -> "Black"
 ;;
 
-let en_passant_name (target : (Square.t Option_u.t[@kind bits64])) =
-  match target with
-  | T #(None, _) -> "-"
-  | T #(Some, square) -> Square.to_string square
+let en_passant_to_string (t @ local) =
+  if Bitboard.is_empty t.en_passant
+  then "-"
+  else Square.to_string (Bitboard.lowest_square t.en_passant)
 ;;
 
 let to_string (t @ local) =
   let annotations =
     [ [%string "%{color_name t.to_move} to move"]
     ; [%string "castling %{t.castling#Castling}"]
-    ; [%string "en passant %{en_passant_name t.en_passant}"]
+    ; [%string "en passant %{en_passant_to_string t}"]
     ; [%string "halfmove %{t.halfmove_clock#Int}"]
     ; [%string "fullmove %{t.fullmove_number#Int}"]
     ]
@@ -276,22 +260,14 @@ let%expect_test "start" =
 ;;
 
 let%expect_test "invariant rejects illegal states" =
-  let attempt
-    name
-    ~board
-    ?(castling = Castling.none)
-    ?(ep = "-")
-    ?(half = 0)
-    ?(full = 1)
-    ()
-    =
+  let attempt name ~board ?(castling = false) ?(ep = "-") ?(half = 0) ?(full = 1) () =
     let result =
       try
         ignore
           (create_exn
              ~board
              ~to_move:White
-             ~castling
+             ~castling:(if castling then Castling.all else Castling.none)
              ~en_passant:(Square.of_string ep)
              ~halfmove_clock:half
              ~fullmove_number:full);
@@ -307,7 +283,7 @@ let%expect_test "invariant rejects illegal states" =
   ; attempt "fullmove 0" ~board:base ~full:0 ()
   ; attempt "ep on wrong rank" ~board:base ~ep:"e3" ()
   ; attempt "ep with no pawn" ~board:base ~ep:"e6" ()
-  ; attempt "castling with no rook" ~board:base ~castling:Castling.all ()
+  ; attempt "castling with no rook" ~board:base ~castling:true ()
   ; attempt "two white kings" ~board:(put base White King "d1") ()
   ; attempt "pawn on rank 8" ~board:(put base White Pawn "a8") ()
   ]

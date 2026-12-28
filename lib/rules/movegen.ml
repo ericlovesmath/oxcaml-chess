@@ -1,6 +1,5 @@
 open Core
 open Ox
-open Unboxed_datatypes
 open Chess_primitives
 module B = Bitboard
 module D = Bitboard.Direction
@@ -83,19 +82,15 @@ let emit_pawn ~board ~becomes ~delta targets moves =
   done
 ;;
 
-let emit_pawns ~board ~to_move ~(en_passant : (Square.t Option_u.t[@kind bits64])) moves =
+let emit_pawns ~board ~to_move ~en_passant moves =
   let pawns = Board.piece_board board #{ color = to_move; kind = Pawn } in
   let vacant = B.lnot (Board.occupancy board) in
   let them = Board.color_board board (Piece.Color.flip to_move) in
-  let #(forward, staging) =
+  let forward = D.forward to_move in
+  let staging =
     match (to_move : Piece.Color.t) with
-    | White -> #(D.North, 2)
-    | Black -> #(D.South, 5)
-  in
-  let in_passing =
-    match en_passant with
-    | T #(None, _) -> B.empty
-    | T #(Some, square) -> B.of_square square
+    | White -> 2
+    | Black -> 5
   in
   (* Destinations *)
   let advanced = B.shift pawns forward in
@@ -112,8 +107,8 @@ let emit_pawns ~board ~to_move ~(en_passant : (Square.t Option_u.t[@kind bits64]
   emit_pawn ~board ~becomes:Double ~delta:(step * 2) pushed_twice moves;
   emit_pawn ~board ~becomes:Step ~delta:east_step B.(east land them) moves;
   emit_pawn ~board ~becomes:Step ~delta:west_step B.(west land them) moves;
-  emit_pawn ~board ~becomes:Passing ~delta:east_step B.(east land in_passing) moves;
-  emit_pawn ~board ~becomes:Passing ~delta:west_step B.(west land in_passing) moves
+  emit_pawn ~board ~becomes:Passing ~delta:east_step B.(east land en_passant) moves;
+  emit_pawn ~board ~becomes:Passing ~delta:west_step B.(west land en_passant) moves
 ;;
 
 let rec none_attacked (position @ local) squares =

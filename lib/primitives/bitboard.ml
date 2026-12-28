@@ -44,6 +44,11 @@ module Direction = struct
     | South_east -> -7
     | South_west -> -9
   ;;
+
+  let forward : Piece.Color.t -> t = function
+    | White -> North
+    | Black -> South
+  ;;
 end
 
 (** The file a shift must not wrap into *)

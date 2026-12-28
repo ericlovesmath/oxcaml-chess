@@ -72,6 +72,10 @@ module Direction : sig
   (** The square-index change [shift] makes in this direction *)
   val delta : t -> int
   [@@zero_alloc strict]
+
+  (** The way a pawn of this color pushes *)
+  val forward : Piece.Color.t -> t
+  [@@zero_alloc strict]
 end
 
 (** Takes one step in given direction *)
