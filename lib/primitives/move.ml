@@ -70,12 +70,12 @@ let castle_rook t =
 ;;
 
 (* [absent] where there is no piece *)
-let index_of_piece = function
+let[@inline] index_of_piece = function
   | Null -> absent
   | This kind -> Piece.Kind.to_index kind
 ;;
 
-let create ~from ~to_ ~moved ~captured ~promotion ~kind =
+let[@inline] create ~from ~to_ ~moved ~captured ~promotion ~kind =
   (from : Square.t :> int)
   lor ((to_ : Square.t :> int) lsl to_shift)
   lor (Piece.Kind.to_index moved lsl moved_shift)
@@ -86,11 +86,11 @@ let create ~from ~to_ ~moved ~captured ~promotion ~kind =
 
 (* Constructors *)
 
-let quiet ~moved ~from ~to_ =
+let[@inline] quiet ~moved ~from ~to_ =
   create ~from ~to_ ~moved ~captured:Null ~promotion:Null ~kind:Normal
 ;;
 
-let capture ~moved ~captured ~from ~to_ =
+let[@inline] capture ~moved ~captured ~from ~to_ =
   create ~from ~to_ ~moved ~captured:(This captured) ~promotion:Null ~kind:Normal
 ;;
 

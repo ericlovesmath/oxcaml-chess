@@ -19,7 +19,7 @@ let filler =
 let create () = { moves = Array.create ~len:capacity filler; length = 0 }
 let clear (t @ local) = t.length <- 0
 
-let push (t @ local) move =
+let[@inline] push (t @ local) move =
   t.moves.(t.length) <- move;
   t.length <- t.length + 1
 ;;

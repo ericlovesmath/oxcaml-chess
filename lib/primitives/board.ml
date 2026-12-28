@@ -26,7 +26,7 @@ let empty =
    }
 ;;
 
-let kind_board t (kind : Piece.Kind.t) =
+let[@inline] kind_board t (kind : Piece.Kind.t) =
   match kind with
   | Pawn -> t.#pawns
   | Knight -> t.#knights
@@ -36,19 +36,19 @@ let kind_board t (kind : Piece.Kind.t) =
   | King -> t.#kings
 ;;
 
-let color_board t (color : Piece.Color.t) =
+let[@inline] color_board t (color : Piece.Color.t) =
   match color with
   | White -> t.#white
   | Black -> t.#black
 ;;
 
-let piece_board t (piece : Piece.t) =
+let[@inline] piece_board t (piece : Piece.t) =
   B.(kind_board t piece.#kind land color_board t piece.#color)
 ;;
 
 let occupancy t = t.#occupancy
 
-let kind_at t square : Piece.Kind.t or_null =
+let[@inline] kind_at t square : Piece.Kind.t or_null =
   if not (B.mem t.#occupancy square)
   then Null
   else if B.mem t.#pawns square
@@ -74,7 +74,7 @@ let color_at t square : Piece.Color.t or_null =
   else Null
 ;;
 
-let king_square t color = B.lowest_square (piece_board t #{ color; kind = King })
+let[@inline] king_square t color = B.lowest_square (piece_board t #{ color; kind = King })
 
 let toggle t (piece : Piece.t) mask =
   let t =

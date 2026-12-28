@@ -45,7 +45,7 @@ let queen ~occupancy square = B.(bishop ~occupancy square lor rook ~occupancy sq
 
 let attackers_to board square ~by =
   let occupancy = Board.occupancy board in
-  let kind_board kind = Board.kind_board board kind in
+  let[@inline] kind_board kind = Board.kind_board board kind in
   let diagonal = B.(kind_board Bishop lor kind_board Queen) in
   let straight = B.(kind_board Rook lor kind_board Queen) in
   let attackers =
