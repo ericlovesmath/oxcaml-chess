@@ -2,8 +2,6 @@ open Core
 open Chess_primitives
 open Chess_rules
 
-let startpos_fen = Fen.of_position Position.start
-
 type report =
   #{ score : int
    ; move : Move.t or_null
@@ -19,7 +17,7 @@ module Command = struct
     | Is_ready
     | New_game
     | Set_position of
-        { fen : string
+        { start : (Position.t, string) Result.t
         ; moves : string list
         }
     | Go of { depth : int }
@@ -37,13 +35,14 @@ module Command = struct
     | [] -> default_depth
   ;;
 
-  let parse_position = function
-    | "startpos" :: "moves" :: moves -> Set_position { fen = startpos_fen; moves }
-    | "startpos" :: _ -> Set_position { fen = startpos_fen; moves = [] }
-    | "fen" :: a :: b :: c :: d :: e :: f :: "moves" :: moves ->
-      Set_position { fen = String.concat ~sep:" " [ a; b; c; d; e; f ]; moves }
-    | "fen" :: a :: b :: c :: d :: e :: f :: _ ->
-      Set_position { fen = String.concat ~sep:" " [ a; b; c; d; e; f ]; moves = [] }
+  let parse_position tokens =
+    let setup, moves = List.split_while tokens ~f:(Fn.non (String.equal "moves")) in
+    let moves = List.drop moves 1 in
+    match setup with
+    | "startpos" :: _ -> Set_position { start = Ok Position.start; moves }
+    | "fen" :: fields ->
+      let fen = String.concat ~sep:" " (List.take fields 6) in
+      Set_position { start = Fen.to_position fen; moves }
     | _ -> Ignored
   ;;
 
@@ -77,8 +76,8 @@ let rec apply position moves =
        else apply after rest)
 ;;
 
-let play fen moves =
-  match Fen.to_position fen with
+let play start moves =
+  match start with
   | Ok position -> apply position moves
   | Error message -> Error [%string "bad fen: %{message}"]
 ;;
@@ -109,8 +108,8 @@ let respond ~choose position command =
   | New_game -> Continue (Position.start, [])
   | Display -> Continue (position, String.split_lines (Position.to_string position))
   | Go { depth } -> Continue (position, go ~choose ~depth position)
-  | Set_position { fen; moves } ->
-    (match play fen moves with
+  | Set_position { start; moves } ->
+    (match play start moves with
      | Ok position -> Continue (position, [])
      | Error message -> Continue (position, [ [%string "info string %{message}"] ]))
 ;;
@@ -191,6 +190,7 @@ let%expect_test "bad inputs" =
   For_testing.simulate
     [ "position startpos moves e2e4"
     ; "position fen not a valid fen at all"
+    ; "position fen 8/8/8/8/8/8/8/8 w"
     ; "position startpos moves e2e5"
     ; "setoption name Hash value 64"
     ; "stop"
@@ -203,6 +203,8 @@ let%expect_test "bad inputs" =
     > position startpos moves e2e4
     > position fen not a valid fen at all
     < info string bad fen: Fen: bad fullmove number "all"
+    > position fen 8/8/8/8/8/8/8/8 w
+    < info string bad fen: Fen: expected six fields, got 2
     > position startpos moves e2e5
     < info string unrecognised move e2e5
     > setoption name Hash value 64
