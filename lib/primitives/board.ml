@@ -61,7 +61,7 @@ let[@inline] piece_board t (piece : Piece.t) =
   B.(kind_board t piece.#kind land color_board t piece.#color)
 ;;
 
-let occupancy t = t.#occupancy
+let[@inline] occupancy t = t.#occupancy
 
 let[@inline] kind_at t square : Piece.Kind.t or_null =
   if not (B.mem t.#occupancy square)

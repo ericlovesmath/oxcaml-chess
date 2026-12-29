@@ -3,10 +3,10 @@ open Chess_primitives
 module B = Bitboard
 open B.Direction
 
-let knight square = Tables.knight square
-let king square = Tables.king square
+let[@inline] knight square = Tables.knight square
+let[@inline] king square = Tables.king square
 
-let pawn (color : Piece.Color.t) pawns =
+let[@inline] pawn (color : Piece.Color.t) pawns =
   match color with
   | White -> B.(shift pawns North_east lor shift pawns North_west)
   | Black -> B.(shift pawns South_east lor shift pawns South_west)

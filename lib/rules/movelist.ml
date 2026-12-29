@@ -26,16 +26,16 @@ let%template create () =
 [@@alloc a = (heap, stack)]
 ;;
 
-let clear (t @ local) = t.length <- #0L
+let[@inline] clear (t @ local) = t.length <- #0L
 
 let[@inline] push (t @ local) move =
   [%addr t.entries.(t.length).#move := move] [@mode local];
   t.length <- t.length + #1L
 ;;
 
-let length (t @ local read) = t.length
+let[@inline] length (t @ local read) = t.length
 
-let get (t @ local read) i =
+let[@inline] get (t @ local read) i =
   if i < #0L || i >= t.length then invalid_arg "Movelist.get: past the generated moves";
   [%addr !(t.entries.(i).#move)] [@mode local read] [@nontail]
 ;;
@@ -60,7 +60,7 @@ let find (t @ local read) ~(f @ local) =
 let exists (t @ local read) ~(f @ local) = (Option_u.is_some [@kind bits64]) (find t ~f)
 
 (** Insertion sort, descending *)
-let sort (t @ local) ~(score @ local) =
+let[@inline] sort (t @ local) ~(score @ local) =
   let entries = t.entries in
   for%loop.I64 i = #0L to (t.length [@for.exclusive]) do
     let move = [%addr !(entries.(i).#move)] [@mode local] in

@@ -14,12 +14,12 @@ type t =
   }
 
 (* TODO: Maybe I just expose [t] and also make the fields mutable *)
-let board (t @ local) = t.board
-let to_move (t @ local) = t.to_move
-let castling (t @ local) = t.castling
-let en_passant (t @ local) = t.en_passant
-let halfmove_clock (t @ local) = t.halfmove_clock
-let fullmove_number (t @ local) = t.fullmove_number
+let[@inline] board (t @ local) = t.board
+let[@inline] to_move (t @ local) = t.to_move
+let[@inline] castling (t @ local) = t.castling
+let[@inline] en_passant (t @ local) = t.en_passant
+let[@inline] halfmove_clock (t @ local) = t.halfmove_clock
+let[@inline] fullmove_number (t @ local) = t.fullmove_number
 
 (* NOTE: Shortcircuiting the attack set computations actually doesn't help that much
    because of (what I assume to be) branch prediction failures, since the filter is almost
@@ -27,11 +27,10 @@ let fullmove_number (t @ local) = t.fullmove_number
 
 (** [occupancy] is not taken from [t], so that [is_legal] can look past a move *)
 let attackers_to (t @ local) ~occupancy square ~by =
-  let board = t.board in
-  let[@inline] kind_board kind = Board.kind_board board kind in
   let open Bitboard in
-  let diagonal = kind_board Bishop lor kind_board Queen in
-  let straight = kind_board Rook lor kind_board Queen in
+  let diagonal = Attacks.bishop ~occupancy square in
+  let straight = Attacks.rook ~occupancy square in
+  let[@inline] kind_board kind = Board.kind_board t.board kind in
   let attackers =
     (* NOTE: the pawn direction is inverted on purpose. The White pawns attacking [square]
        are the ones a Black pawn standing on [square] would attack. *)
@@ -39,10 +38,10 @@ let attackers_to (t @ local) ~occupancy square ~by =
     land kind_board Pawn
     lor (Attacks.king square land kind_board King)
     lor (Attacks.knight square land kind_board Knight)
-    lor (Attacks.bishop ~occupancy square land diagonal)
-    lor (Attacks.rook ~occupancy square land straight)
+    lor (diagonal land (kind_board Bishop lor kind_board Queen))
+    lor (straight land (kind_board Rook lor kind_board Queen))
   in
-  attackers land Board.color_board board by
+  attackers land Board.color_board t.board by
 ;;
 
 let attacked_by (t @ local) square ~by =
