@@ -51,7 +51,7 @@ module Kind = struct
     | King -> #5L
   ;;
 
-  let unsafe_of_index = function
+  let[@inline] unsafe_of_index = function
     | #0L -> Pawn
     | #1L -> Knight
     | #2L -> Bishop

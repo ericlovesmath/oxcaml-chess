@@ -26,7 +26,7 @@ let index_of_move_kind = function
   | Castle -> #3L
 ;;
 
-let move_kind_of_index = function
+let[@inline] move_kind_of_index = function
   | #0L -> Normal
   | #1L -> Double_push
   | #2L -> En_passant
@@ -38,22 +38,22 @@ let move_kind_of_index = function
 let field t shift ~mask = (t lsr shift) land mask
 let from t = Square.unsafe_of_i64 (field t 0 ~mask:#0x3FL)
 let to_ t = Square.unsafe_of_i64 (field t to_shift ~mask:#0x3FL)
-let kind t = move_kind_of_index (field t kind_shift ~mask:#0x3L)
+let[@inline] kind t = move_kind_of_index (field t kind_shift ~mask:#0x3L)
 
 (** The three bits at [shift], holds piece kind or [absent] *)
 let kind_index t shift = field t shift ~mask:#0x7L
 
-let moved t = Piece.Kind.unsafe_of_index (kind_index t moved_shift)
+let[@inline] moved t = Piece.Kind.unsafe_of_index (kind_index t moved_shift)
 
-let kind_field t shift : Piece.Kind.t or_null =
+let[@inline] kind_field t shift : Piece.Kind.t or_null =
   let index = kind_index t shift in
   if index = absent then Null else This (Piece.Kind.unsafe_of_index index)
 ;;
 
-let captured t = kind_field t captured_shift
-let promotion t = kind_field t promotion_shift
+let[@inline] captured t = kind_field t captured_shift
+let[@inline] promotion t = kind_field t promotion_shift
 
-let captured_square t =
+let[@inline] captured_square t =
   match kind t with
   | En_passant -> Square.create ~rank:(Square.rank (from t)) ~file:(Square.file (to_ t))
   | Normal | Double_push | Castle -> to_ t

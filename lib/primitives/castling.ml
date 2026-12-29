@@ -10,7 +10,7 @@ end
 
 type t = Bitboard.t
 
-let home_rank : Piece.Color.t -> int = function
+let[@inline] home_rank : Piece.Color.t -> int = function
   | White -> 0
   | Black -> 7
 ;;
