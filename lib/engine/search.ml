@@ -1,4 +1,3 @@
-open Core
 open Ox
 open Unboxed_datatypes
 open Chess_primitives
@@ -52,33 +51,50 @@ let improve best move ~child =
   else #{ best with nodes }
 ;;
 
+type stage =
+  | Noisy
+  | Quiets
+
+(** Folds [f] over the legal moves, most promising first, until the score reaches [beta] *)
+let fold_moves (position @ local) ~beta ~init ~(f @ local) =
+  let moves = (Movelist.create [@alloc stack]) () in
+  let rec go stage i (best : result) =
+    if best.#score >= beta
+    then best
+    else if i < Movelist.length moves
+    then (
+      let move = Movelist.get moves i in
+      let best = if Position.is_legal position move then f best move else best in
+      go stage (i + #1L) best)
+    else (
+      match stage with
+      | Noisy ->
+        (* Quiets all score 0, so there is nothing to sort *)
+        Movegen.generate_quiets position ~into:moves;
+        go Quiets #0L best
+      | Quiets -> best)
+  in
+  Movegen.generate_noisy position ~into:moves;
+  Movelist.sort moves ~score:Move_order.score;
+  go Noisy #0L init [@nontail]
+;;
+
 (* TODO: We do not check terminal checks very well, which is a problem... need to fix with
    some kind of [unmove] maybe? *)
-(** Negamax with alpha-beta pruning, returns the best score and the move. [movelists]
-    holds one for each ply. *)
-let rec negamax (position @ local) node ~movelists =
+(** Negamax with alpha-beta pruning, returns the best score and the move *)
+let rec negamax (position @ local) node =
   if node.#depth = #0L
   then #{ score = node.#score; move = (Option_u.none [@kind bits64]) (); nodes = #1L }
   else (
-    let moves = Iarray.get movelists (I64.to_int_trunc node.#ply) in
-    Movegen.generate position ~into:moves;
-    Movelist.sort moves ~score:Move_order.score;
-    let mutable best =
-      #{ score = -inf; move = (Option_u.none [@kind bits64]) (); nodes = #1L }
-    in
-    let mutable bound = node.#alpha in
-    let mutable i = #0L in
-    while bound < node.#beta && i < Movelist.length moves do
-      let move = Movelist.get moves i in
-      if Position.is_legal position move
-      then (
+    let init = #{ score = -inf; move = (Option_u.none [@kind bits64]) (); nodes = #1L } in
+    let best =
+      fold_moves position ~beta:node.#beta ~init ~f:(fun best move ->
         let after = (Position.make_move [@alloc stack]) position move in
+        let bound = I64.max node.#alpha best.#score in
         let delta = Eval.delta position move in
-        let child = negamax after (child_of node ~bound ~delta) ~movelists in
-        best <- improve best move ~child;
-        bound <- I64.max bound best.#score);
-      i <- i + #1L
-    done;
+        let child = negamax after (child_of node ~bound ~delta) in
+        improve best move ~child)
+    in
     (* Nothing beat [-inf], so nothing was legal *)
     match best.#move with
     | T #(None, _) -> #{ best with score = terminal position ~ply:node.#ply }
@@ -90,5 +106,4 @@ let search (position @ local) ~depth =
   negamax
     position
     #{ depth = I64.of_int depth; ply = #0L; alpha = -inf; beta = inf; score }
-    ~movelists:(Iarray.init depth ~f:(fun _ -> Movelist.create ()))
 ;;

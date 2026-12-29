@@ -1,4 +1,4 @@
-(** Reusable array of pseudolegal moves. Search keeps one per ply and refills every node. *)
+(** Reusable array of pseudolegal moves *)
 
 open Ox
 open Unboxed_datatypes
@@ -7,7 +7,8 @@ open Chess_primitives
 type t
 
 (** Empty list with room for any theoretically reachable position *)
-val create : unit -> t
+val%template create : unit -> t @ m
+[@@alloc a @ m = (heap @ global, stack @ local)]
 
 val clear : t @ local -> unit [@@zero_alloc strict]
 

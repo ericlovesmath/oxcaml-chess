@@ -15,6 +15,7 @@ let%expect_test "mates, stalemate and winning a queen" =
   ; "checkmate", "R5k1/5ppp/8/8/8/8/8/6K1 b - - 0 1"
   ; "black mates in 1", "r3k3/8/8/8/8/8/5PPP/6K1 b q - 0 1"
   ; "mated in 1", "8/8/8/8/8/1k6/7r/K7 w - - 0 1"
+  ; "only move is Kf7", "6k1/6P1/7K/8/8/8/8/8 b - - 0 1"
   ]
   |> List.map ~f:row
   |> Expectable.print;
@@ -29,6 +30,7 @@ let%expect_test "mates, stalemate and winning a queen" =
     │ checkmate        │ R5k1/5ppp/8/8/8/8/8/6K1 b - - 0 1 │ none │ -100000 │
     │ black mates in 1 │ r3k3/8/8/8/8/8/5PPP/6K1 b q - 0 1 │ Ra1  │   99999 │
     │ mated in 1       │ 8/8/8/8/8/1k6/7r/K7 w - - 0 1     │ Kb1  │  -99998 │
+    │ only move is Kf7 │ 6k1/6P1/7K/8/8/8/8/8 b - - 0 1    │ Kf7  │    -860 │
     └──────────────────┴───────────────────────────────────┴──────┴─────────┘
     |}]
 ;;

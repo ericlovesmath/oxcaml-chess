@@ -15,17 +15,21 @@ type entry =
    }
 
 type t =
-  { entries : entry array @@ global
+  { entries : entry array
   ; mutable length : i64
   }
 
 (** The entries start as garbage, but [get] only reaches pushed moves *)
-let create () = { entries = Array.magic_create_uninitialized ~len:capacity; length = #0L }
+let%template create () =
+  { entries = Array.magic_create_uninitialized ~len:capacity; length = #0L }
+  [@exclave_if_stack a]
+[@@alloc a = (heap, stack)]
+;;
 
 let clear (t @ local) = t.length <- #0L
 
 let[@inline] push (t @ local) move =
-  [%addr t.entries.(t.length).#move := move];
+  [%addr t.entries.(t.length).#move := move] [@mode local];
   t.length <- t.length + #1L
 ;;
 
@@ -59,13 +63,13 @@ let exists (t @ local read) ~(f @ local) = (Option_u.is_some [@kind bits64]) (fi
 let sort (t @ local) ~(score @ local) =
   let entries = t.entries in
   for%loop.I64 i = #0L to (t.length [@for.exclusive]) do
-    let move = [%addr !(entries.(i).#move)] in
+    let move = [%addr !(entries.(i).#move)] [@mode local] in
     let entry = #{ score = score move; move } in
     let mutable j = i in
-    while j > #0L && [%addr !(entries.(j - #1L).#score)] < entry.#score do
-      [%addr entries.(j) := !(entries.(j - #1L))];
+    while j > #0L && ([%addr !(entries.(j - #1L).#score)] [@mode local]) < entry.#score do
+      [%addr entries.(j) := !(entries.(j - #1L))] [@mode local];
       j <- j - #1L
     done;
-    [%addr entries.(j) := entry]
+    [%addr entries.(j) := entry] [@mode local]
   done
 ;;

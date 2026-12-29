@@ -3,10 +3,10 @@ open Oxcaml_chess
 open Common
 
 (** The position beside its moves, then the moves by name *)
-let show fen =
+let show ?(generate = Movegen.generate) fen =
   let position = Fen.to_position_exn fen in
   let movelist = Movelist.create () in
-  Movegen.generate position ~into:movelist;
+  generate position ~into:movelist;
   let moves = list_of_movelist movelist in
   Diagram.print_side_by_side
     (Board.to_string (Position.board position))
@@ -256,5 +256,42 @@ let%expect_test "position with given up castling rights" =
       1 R . . . K . . R   1 R * * * K * * R
         a b c d e f g h     a b c d e f g h
     24 moves: Kd1 Kd2 Ke2 Kf1 Kf2 Ra2 Ra3 Ra4 Ra5 Ra6 Ra7 Rb1 Rc1 Rd1 Rf1 Rg1 Rh2 Rh3 Rh4 Rh5 Rh6 Rh7 Rxa8 Rxh8
+    |}]
+;;
+
+(** Has a capture, en passant, a promotion and castling *)
+let one_of_each = "4k3/6P1/8/n2pP3/8/8/8/R3K3 w Q d6 0 1"
+
+let%expect_test "noisy moves are the captures and promotions" =
+  show one_of_each ~generate:Movegen.generate_noisy;
+  [%expect
+    {|
+      8 . . . . k . . .   8 . . . . . . * .
+      7 . . . . . . P .   7 . . . . . . P .
+      6 . . . . . . . .   6 . . . * . . . .
+      5 n . . p P . . .   5 * . . x P . . .
+      4 . . . . . . . .   4 . . . . . . . .
+      3 . . . . . . . .   3 . . . . . . . .
+      2 . . . . . . . .   2 . . . . . . . .
+      1 R . . . K . . .   1 R . . . . . . .
+        a b c d e f g h     a b c d e f g h
+    6 moves: Rxa5 exd6 g8=B g8=N g8=Q g8=R
+    |}]
+;;
+
+let%expect_test "quiet moves are all the others" =
+  show one_of_each ~generate:Movegen.generate_quiets;
+  [%expect
+    {|
+      8 . . . . k . . .   8 . . . . . . . .
+      7 . . . . . . P .   7 . . . . . . . .
+      6 . . . . . . . .   6 . . . . * . . .
+      5 n . . p P . . .   5 . . . . P . . .
+      4 . . . . . . . .   4 * . . . . . . .
+      3 . . . . . . . .   3 * . . . . . . .
+      2 . . . . . . . .   2 * . . * * * . .
+      1 R . . . K . . .   1 R * * * K * . .
+        a b c d e f g h     a b c d e f g h
+    13 moves: Kd1 Kd2 Ke2 Kf1 Kf2 O-O-O Ra2 Ra3 Ra4 Rb1 Rc1 Rd1 e6
     |}]
 ;;

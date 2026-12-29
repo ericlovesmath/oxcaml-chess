@@ -39,12 +39,14 @@ let test name f = Bench.Test.create ~name f
 let tests =
   let scratch = Movelist.create () in
   let generate () = Movegen.generate kiwipete ~into:scratch in
-  let generate_and_sort () =
-    generate ();
+  let noisy_and_sort () =
+    Movegen.generate_noisy kiwipete ~into:scratch;
     Movelist.sort scratch ~score:Move_order.score
   in
+  let quiets () = Movegen.generate_quiets kiwipete ~into:scratch in
   [ test "generate" generate
-  ; test "generate + sort" generate_and_sort
+  ; test "noisy + sort" noisy_and_sort
+  ; test "quiets" quiets
   ; test "is_legal" is_legal
   ; test "make_move" make_move
   ; test "eval" eval
