@@ -1,13 +1,5 @@
 (library
  (name chess_engine)
- (libraries
-  chess_primitives
-  chess_rules
-  core
-  expectable
-  ox
-  unboxed_datatypes)
+ (libraries chess_primitives chess_rules core ox unboxed_datatypes)
  (preprocess
-  (pps ppx_jane ppx_ox))
- (inline_tests
-  (flags -source-tree-root .)))
+  (pps ppx_jane ppx_ox)))

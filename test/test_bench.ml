@@ -2,14 +2,8 @@
 
 open Core
 open Ox
-open Unboxed_datatypes
 open Oxcaml_chess
-
-let san (move : (Move.t Option_u.t[@kind bits64])) =
-  match move with
-  | T #(None, _) -> "none"
-  | T #(Some, move) -> Move.san move
-;;
+open Common
 
 (* [Gc.allocated_words] is [major - promoted + minor]. The only words expected are the
    movelists, one for each ply. *)
@@ -24,12 +18,12 @@ let measure (name, fen, depth) =
     ; nodes : I64.t
     ; words : int
     ; score : I64.t
-    ; move = (san move : string)
+    ; move = (san_or_none move : string)
     }]
 ;;
 
 let%expect_test "search work per position" =
-  Test_positions.
+  Fens.
     [ "startpos", startpos, 4
     ; "kiwipete", kiwipete, 4
     ; "midgame", midgame, 4

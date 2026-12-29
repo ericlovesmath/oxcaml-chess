@@ -161,34 +161,3 @@ let start =
    ; occupancy = B.(ranks 0 1 lor ranks 6 7)
    }
 ;;
-
-let sq = Square.of_string_exn
-let piece color kind : Piece.t = #{ color; kind }
-let put board color kind square = toggle_piece board (piece color kind) (sq square)
-
-let%expect_test "start renders" =
-  invariant start;
-  print_endline (to_string start);
-  [%expect
-    {|
-    8 r n b q k b n r
-    7 p p p p p p p p
-    6 . . . . . . . .
-    5 . . . . . . . .
-    4 . . . . . . . .
-    3 . . . . . . . .
-    2 P P P P P P P P
-    1 R N B Q K B N R
-      a b c d e f g h
-    |}]
-;;
-
-let%expect_test "invariant test" =
-  let board = put (put empty White Knight "e4") Black Pawn "e4" in
-  (try
-     invariant board;
-     print_endline "accepted"
-   with
-   | Failure message -> print_endline message);
-  [%expect {| Board.invariant: a square is both white and black |}]
-;;

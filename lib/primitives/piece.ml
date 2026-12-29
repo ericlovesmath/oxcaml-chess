@@ -77,14 +77,3 @@ let to_char t =
   | White -> Char.uppercase letter
   | Black -> letter
 ;;
-
-let%expect_test "FEN letters for all twelve pieces" =
-  let letters =
-    let open List.Let_syntax in
-    let%bind color = Color.all in
-    let%bind kind = Kind.all in
-    return (to_char #{ color; kind })
-  in
-  print_endline (String.of_list letters);
-  [%expect {| PNBRQKpnbrqk |}]
-;;

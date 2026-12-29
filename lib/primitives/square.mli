@@ -1,13 +1,10 @@
 (** A square on the board, indexed [rank * 8 + file], so a1 = 0, h1 = 7, a8 = 56 and h8
     = 63. This is the indexing [Bitboard] uses for its bits. *)
 
-open Core
 open Ox
 open Unboxed_datatypes
 
 type t : bits64 mod everything [@@deriving equal ~zero_alloc:strict]
-
-val all : (t List.t[@kind bits64])
 
 (** [create ~rank:3 ~file:4] is [e4]. NOTE: No bounds check. *)
 val create : rank:int -> file:int -> t

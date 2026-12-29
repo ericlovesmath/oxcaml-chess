@@ -3,8 +3,6 @@
     NOTE: An unboxed record of the components would be more typesafe, but each field would
     take a whole word. *)
 
-open Core
-
 type kind =
   | Normal
   | Double_push
@@ -68,13 +66,3 @@ val to_string : t -> string
 
 (** Standard algebraic notation, e.g. ["Nf3"], ["exd5"], ["O-O"] *)
 val san : t -> string
-
-(** The listed moves drawn on one board, visualized
-
-    - Mover's FEN letter on its origin, cased by [color]
-    - [*] on its destination
-    - [x] on a pawn taken en passant
-
-    NOTE: [color] is a parameter because a [t] does not record it; the moves are assumed
-    to be one side's. *)
-val diagram : color:Piece.Color.t -> (t List.t[@kind bits64]) -> string

@@ -1,13 +1,6 @@
 open Core
 open Oxcaml_chess
-
-let sq = Square.of_string_exn
-let startpos = Fen.of_position Position.start
-
-(* Shared by more than one test below; the rest of the positions are written inline, next
-   to the board they produce. *)
-let castling = Test_positions.castling_back_rank
-let en_passant = "rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 3"
+open Common
 
 (* All tests are also allocation tests! *)
 let apply before move = exclave_
@@ -16,25 +9,23 @@ let apply before move = exclave_
 ;;
 
 (* Before and after, side by side *)
-let show fen move =
+let show fen uci =
   let draw position fen =
     let fields = String.split fen ~on:' ' |> List.tl_exn |> String.concat ~sep:" " in
     [%string "%{Position.board position#Board}%{fields}"]
   in
   let before = Fen.to_position_exn fen in
-  let after = apply before move in
+  let after = apply before (move before uci) in
   Position.invariant after;
-  print_endline (Move.to_string move);
-  Test_positions.print_side_by_side (draw before fen) (draw after (Fen.of_position after));
+  print_endline uci;
+  Diagram.print_side_by_side (draw before fen) (draw after (Fen.of_position after));
   print_endline ""
 ;;
 
-let%expect_test "simple moves tested" =
-  show startpos (Move.quiet ~moved:Knight ~from:(sq "g1") ~to_:(sq "f3"));
-  show startpos (Move.double_push ~from:(sq "e2"));
-  show
-    "rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 2"
-    (Move.capture ~moved:Pawn ~captured:Pawn ~from:(sq "e4") ~to_:(sq "d5"));
+let%expect_test "a quiet move, a double push and a capture" =
+  show Fens.startpos "g1f3";
+  show Fens.startpos "e2e4";
+  show "rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 2" "e4d5";
   [%expect
     {|
     g1f3
@@ -76,10 +67,8 @@ let%expect_test "simple moves tested" =
 ;;
 
 let%expect_test "the fullmove number advances only after black" =
-  show startpos (Move.quiet ~moved:Knight ~from:(sq "b1") ~to_:(sq "c3"));
-  show
-    "rnbqkbnr/pppppppp/8/8/8/2N5/PPPPPPPP/R1BQKBNR b KQkq - 1 1"
-    (Move.quiet ~moved:Knight ~from:(sq "b8") ~to_:(sq "c6"));
+  show Fens.startpos "b1c3";
+  show "rnbqkbnr/pppppppp/8/8/8/2N5/PPPPPPPP/R1BQKBNR b KQkq - 1 1" "b8c6";
   [%expect
     {|
     b1c3
@@ -108,10 +97,10 @@ let%expect_test "the fullmove number advances only after black" =
     |}]
 ;;
 
-let%expect_test "halfmove clock" =
+let%expect_test "the halfmove clock resets on a pawn move" =
   let fen = "r1bqkbnr/pppppppp/2n5/8/8/2N5/PPPPPPPP/R1BQKBNR w KQkq - 7 5" in
-  show fen (Move.quiet ~moved:Knight ~from:(sq "c3") ~to_:(sq "b1"));
-  show fen (Move.double_push ~from:(sq "a2"));
+  show fen "c3b1";
+  show fen "a2a4";
   [%expect
     {|
     c3b1
@@ -141,8 +130,8 @@ let%expect_test "halfmove clock" =
 ;;
 
 let%expect_test "a double push sets the en passant square" =
-  show startpos (Move.double_push ~from:(sq "d2"));
-  show en_passant (Move.quiet ~moved:Knight ~from:(sq "g1") ~to_:(sq "f3"));
+  show Fens.startpos "d2d4";
+  show Fens.en_passant "g1f3";
   [%expect
     {|
     d2d4
@@ -173,10 +162,10 @@ let%expect_test "a double push sets the en passant square" =
 
 let%expect_test "castling moves the rook" =
   let black = "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1" in
-  show castling (Move.castle ~color:White ~side:Kingside);
-  show castling (Move.castle ~color:White ~side:Queenside);
-  show black (Move.castle ~color:Black ~side:Kingside);
-  show black (Move.castle ~color:Black ~side:Queenside);
+  show Fens.castling "e1g1";
+  show Fens.castling "e1c1";
+  show black "e8g8";
+  show black "e8c8";
   [%expect
     {|
     e1g1
@@ -229,12 +218,10 @@ let%expect_test "castling moves the rook" =
     |}]
 ;;
 
-let%expect_test "revoke castling rights when the king/rook moves, or rook is captured" =
-  show castling (Move.quiet ~moved:King ~from:(sq "e1") ~to_:(sq "e2"));
-  show castling (Move.quiet ~moved:Rook ~from:(sq "a1") ~to_:(sq "b1"));
-  show
-    "r3k2r/7Q/8/8/8/8/8/R3K2R w KQkq - 0 1"
-    (Move.capture ~moved:Queen ~captured:Rook ~from:(sq "h7") ~to_:(sq "h8"));
+let%expect_test "castling rights go when the king or rook moves, or the rook is captured" =
+  show Fens.castling "e1e2";
+  show Fens.castling "a1b1";
+  show "r3k2r/7Q/8/8/8/8/8/R3K2R w KQkq - 0 1" "h7h8";
   [%expect
     {|
     e1e2
@@ -276,10 +263,8 @@ let%expect_test "revoke castling rights when the king/rook moves, or rook is cap
 ;;
 
 let%expect_test "en passant capture" =
-  show en_passant (Move.en_passant ~from:(sq "e5") ~to_:(sq "d6"));
-  show
-    "rnbqkbnr/pppp1ppp/8/8/3Pp3/8/PPP1PPPP/RNBQKBNR b KQkq d3 0 3"
-    (Move.en_passant ~from:(sq "e4") ~to_:(sq "d3"));
+  show Fens.en_passant "e5d6";
+  show "rnbqkbnr/pppp1ppp/8/8/3Pp3/8/PPP1PPPP/RNBQKBNR b KQkq d3 0 3" "e4d3";
   [%expect
     {|
     e5d6
@@ -310,8 +295,8 @@ let%expect_test "en passant capture" =
 
 let%expect_test "pawn promotion" =
   let fen = "4k3/P7/8/8/8/8/8/4K3 w - - 0 1" in
-  show fen (Move.promote ~to_kind:Queen ~captured:Null ~from:(sq "a7") ~to_:(sq "a8"));
-  show fen (Move.promote ~to_kind:Knight ~captured:Null ~from:(sq "a7") ~to_:(sq "a8"));
+  show fen "a7a8q";
+  show fen "a7a8n";
   [%expect
     {|
     a7a8q

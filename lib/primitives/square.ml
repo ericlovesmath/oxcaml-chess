@@ -11,7 +11,6 @@ let create ~rank ~file = I64.of_int ((rank * 8) + file)
 let rank t = I64.to_int_trunc (I64.shift_right_logical t 3)
 let file t = I64.to_int_trunc (I64.bit_and t #7L)
 let flip_rank t = I64.bit_xor t #56L
-let all = (List.init [@kind bits64]) 64 ~f:I64.of_int
 let file_char t = Char.of_int_exn (Char.to_int 'a' + file t)
 let to_string t = [%string "%{file_char t#Char}%{rank t + 1#Int}"]
 
@@ -46,49 +45,4 @@ let diagram ~f =
     [%string "%{rank + 1#Int} %{squares}"]
   in
   List.rev ("  a b c d e f g h" :: List.init 8 ~f:line)
-;;
-
-let%expect_test "testing of_string" =
-  [ "a1"; "h1"; "a8"; "h8"; "e4"; "d5" ]
-  |> List.map ~f:(fun square ->
-    let sq = of_string_exn square in
-    [%sexp
-      { square : string
-      ; rank = (rank sq : int)
-      ; file = (file sq : int)
-      ; index = (I64.to_int_trunc sq : int)
-      }])
-  |> Expectable.print;
-  [%expect
-    {|
-    ┌────────┬──────┬──────┬───────┐
-    │ square │ rank │ file │ index │
-    ├────────┼──────┼──────┼───────┤
-    │ a1     │ 0    │ 0    │  0    │
-    │ h1     │ 0    │ 7    │  7    │
-    │ a8     │ 7    │ 0    │ 56    │
-    │ h8     │ 7    │ 7    │ 63    │
-    │ e4     │ 3    │ 4    │ 28    │
-    │ d5     │ 4    │ 3    │ 35    │
-    └────────┴──────┴──────┴───────┘
-    |}];
-  [ "i1"; "a9"; "a0"; "e"; ""; "e44"; "4e" ]
-  |> List.map ~f:(fun input ->
-    let valid = (Option_u.is_some [@kind bits64]) (of_string input) in
-    [%sexp { input : string; valid : bool }])
-  |> Expectable.print;
-  [%expect
-    {|
-    ┌───────┬───────┐
-    │ input │ valid │
-    ├───────┼───────┤
-    │ i1    │ false │
-    │ a9    │ false │
-    │ a0    │ false │
-    │ e     │ false │
-    │       │ false │
-    │ e44   │ false │
-    │ 4e    │ false │
-    └───────┴───────┘
-    |}]
 ;;

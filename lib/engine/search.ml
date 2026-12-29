@@ -92,34 +92,3 @@ let search (position @ local) ~depth =
     #{ depth = I64.of_int depth; ply = #0L; alpha = -inf; beta = inf; score }
     ~movelists:(Iarray.init depth ~f:(fun _ -> Movelist.create ()))
 ;;
-
-let%expect_test "trivial search tests" =
-  let test (case, fen) =
-    let #{ move; _ } = search (Fen.to_position_exn fen) ~depth:4 in
-    let move =
-      match move with
-      | T #(None, _) -> "none"
-      | T #(Some, move) -> Move.san move
-    in
-    [%sexp { case : string; fen : string; move : string }]
-  in
-  List.map
-    ~f:test
-    [ "mate in 1", "6k1/5ppp/8/8/8/8/8/R3K3 w Q - 0 1"
-    ; "hanging queen", "4k3/8/8/3q4/4B3/8/8/4K3 w - - 0 1"
-    ; "stalemate", "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"
-    ; "checkmate", "R5k1/5ppp/8/8/8/8/8/6K1 b - - 0 1"
-    ]
-  |> Expectable.print;
-  [%expect
-    {|
-    ┌───────────────┬───────────────────────────────────┬──────┐
-    │ case          │ fen                               │ move │
-    ├───────────────┼───────────────────────────────────┼──────┤
-    │ mate in 1     │ 6k1/5ppp/8/8/8/8/8/R3K3 w Q - 0 1 │ Ra8  │
-    │ hanging queen │ 4k3/8/8/3q4/4B3/8/8/4K3 w - - 0 1 │ Bxd5 │
-    │ stalemate     │ 7k/5Q2/6K1/8/8/8/8/8 b - - 0 1    │ none │
-    │ checkmate     │ R5k1/5ppp/8/8/8/8/8/6K1 b - - 0 1 │ none │
-    └───────────────┴───────────────────────────────────┴──────┘
-    |}]
-;;

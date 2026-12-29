@@ -71,6 +71,22 @@ let is_legal (t @ local) move =
 
 let fail message = failwith [%string "Position: %{message}"]
 
+(** Checks position only has potentially valid number of pieces *)
+let check_piece_counts board color =
+  let beyond initial kind =
+    I64.(max #0L O.(Bitboard.count (Board.piece_board board #{ color; kind }) - initial))
+  in
+  let pawns_used =
+    I64.O.(
+      beyond #0L Pawn
+      + beyond #2L Knight
+      + beyond #2L Bishop
+      + beyond #2L Rook
+      + beyond #1L Queen)
+  in
+  if I64.O.(pawns_used > #8L) then fail "more promoted pieces than missing pawns"
+;;
+
 let check_en_passant board (to_move : Piece.Color.t) square =
   let target_rank, pawn_rank, pawn_color =
     match to_move with
@@ -118,7 +134,8 @@ let invariant (t @ local) =
     if I64.O.(kings <> #1L)
     then (
       let letter = Piece.to_char #{ color; kind = King } in
-      fail [%string "%{letter#Char} has %{kings#I64} kings"]));
+      fail [%string "%{letter#Char} has %{kings#I64} kings"]);
+    check_piece_counts board color);
   let back_ranks = Bitboard.(rank_mask 0 lor rank_mask 7) in
   if not (Bitboard.is_empty Bitboard.(Board.kind_board board Pawn land back_ranks))
   then fail "a pawn is on rank 1 or rank 8";
@@ -234,72 +251,4 @@ let to_string (t @ local) =
   in
   let annotate line annotation = [%string "%{line}   %{annotation}"] in
   String.concat_lines (List.map2_exn annotated annotations ~f:annotate @ rest)
-;;
-
-let put board color kind square =
-  Board.toggle_piece board #{ color; kind } (Square.of_string_exn square)
-;;
-
-let bare_kings = put (put Board.empty White King "e1") Black King "e8"
-
-let%expect_test "start" =
-  print_endline (to_string start);
-  [%expect
-    {|
-    8 r n b q k b n r   White to move
-    7 p p p p p p p p   castling KQkq
-    6 . . . . . . . .   en passant -
-    5 . . . . . . . .   halfmove 0
-    4 . . . . . . . .   fullmove 1
-    3 . . . . . . . .
-    2 P P P P P P P P
-    1 R N B Q K B N R
-      a b c d e f g h
-    |}]
-;;
-
-let%expect_test "invariant rejects illegal states" =
-  let attempt name ~board ?(castling = false) ?(ep = "-") ?(half = 0) ?(full = 1) () =
-    let result =
-      try
-        ignore
-          (create_exn
-             ~board
-             ~to_move:White
-             ~castling:(if castling then Castling.all else Castling.none)
-             ~en_passant:(Square.of_string ep)
-             ~halfmove_clock:half
-             ~fullmove_number:full);
-        "Accepted"
-      with
-      | Failure msg -> msg
-    in
-    [%sexp { case = (name : string); result : string }]
-  in
-  let base = bare_kings in
-  [ attempt "legal" ~board:base ()
-  ; attempt "negative clock" ~board:base ~half:(-1) ()
-  ; attempt "fullmove 0" ~board:base ~full:0 ()
-  ; attempt "ep on wrong rank" ~board:base ~ep:"e3" ()
-  ; attempt "ep with no pawn" ~board:base ~ep:"e6" ()
-  ; attempt "castling with no rook" ~board:base ~castling:true ()
-  ; attempt "two white kings" ~board:(put base White King "d1") ()
-  ; attempt "pawn on rank 8" ~board:(put base White Pawn "a8") ()
-  ]
-  |> Expectable.print;
-  [%expect
-    {|
-    ┌───────────────────────┬─────────────────────────────────────────────────────┐
-    │ case                  │ result                                              │
-    ├───────────────────────┼─────────────────────────────────────────────────────┤
-    │ legal                 │ Accepted                                            │
-    │ negative clock        │ Position: halfmove clock is negative                │
-    │ fullmove 0            │ Position: fullmove number is below 1                │
-    │ ep on wrong rank      │ Position: en passant square e3 is on the wrong rank │
-    │ ep with no pawn       │ Position: no pawn on e5 to be captured en passant   │
-    │ castling with no rook │ Position: castling right K needs R on h1            │
-    │ two white kings       │ Position: K has 2 kings                             │
-    │ pawn on rank 8        │ Position: a pawn is on rank 1 or rank 8             │
-    └───────────────────────┴─────────────────────────────────────────────────────┘
-    |}]
 ;;

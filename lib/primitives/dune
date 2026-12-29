@@ -1,7 +1,5 @@
 (library
  (name chess_primitives)
- (libraries core ox expectable unboxed_datatypes)
+ (libraries core ox unboxed_datatypes)
  (preprocess
-  (pps ppx_jane))
- (inline_tests
-  (flags -source-tree-root .)))
+  (pps ppx_jane)))

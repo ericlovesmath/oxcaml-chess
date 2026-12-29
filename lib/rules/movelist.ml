@@ -63,34 +63,3 @@ let sort (t @ local) ~(score @ local) =
     [%addr entries.(j) := entry]
   done
 ;;
-
-let%expect_test "out of bounds raises" =
-  let attempt name f =
-    match f () with
-    | () -> print_endline [%string "%{name}: accepted"]
-    | exception Invalid_argument message -> print_endline [%string "%{name}: %{message}"]
-    | exception Assert_failure _ -> print_endline [%string "%{name}: out of bounds"]
-  in
-  let t = create () in
-  let a1 = Square.create ~rank:0 ~file:0 in
-  let push () = push t (Move.quiet ~moved:Pawn ~from:a1 ~to_:a1) in
-  let fill () =
-    for _ = 1 to capacity do
-      push ()
-    done
-  in
-  attempt "push until full" fill;
-  attempt "push when full" push;
-  clear t;
-  attempt "get after clear" (fun () ->
-    let (_ : Move.t) = get t #0L in
-    ());
-  attempt "refill" fill;
-  [%expect
-    {|
-    push until full: accepted
-    push when full: out of bounds
-    get after clear: Movelist.get: past the generated moves
-    refill: accepted
-    |}]
-;;

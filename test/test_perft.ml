@@ -1,6 +1,7 @@
 open Core
 open Ox
 open Oxcaml_chess
+open Common
 
 (* Perft counts the number of legal moves at a given state after a certain depth.
    [https://chessprogramming.org/Perft_Results] provides us a table of known counts for
@@ -8,7 +9,8 @@ open Oxcaml_chess
    generation and attack filtering works correctly. *)
 
 type counts =
-  { mutable nodes : int
+  { depth : int
+  ; mutable nodes : int
   ; mutable captures : int
   ; mutable en_passant : int
   ; mutable castles : int
@@ -16,9 +18,11 @@ type counts =
   ; mutable checks : int
   ; mutable checkmates : int
   }
+[@@deriving sexp_of]
 
-let init () =
-  { nodes = 0
+let init ~depth =
+  { depth
+  ; nodes = 0
   ; captures = 0
   ; en_passant = 0
   ; castles = 0
@@ -41,9 +45,7 @@ let record counts move (after @ local) ~movelists =
    | En_passant -> counts.en_passant <- counts.en_passant + 1
    | Castle -> counts.castles <- counts.castles + 1
    | Normal | Double_push -> ());
-  (match Move.promotion move with
-   | Null -> ()
-   | This _ -> counts.promotions <- counts.promotions + 1);
+  if Or_null.is_this (Move.promotion move) then counts.promotions <- counts.promotions + 1;
   if Position.in_check after
   then (
     counts.checks <- counts.checks + 1;
@@ -71,24 +73,15 @@ let table fen ~depths =
   let position = Fen.to_position_exn fen in
   List.init depths ~f:(fun i ->
     let depth = i + 1 in
-    let counts = init () in
+    let counts = init ~depth in
     let movelists = Iarray.init (depth + 1) ~f:(fun _ -> Movelist.create ()) in
     walk position depth counts ~movelists;
-    [%sexp
-      { depth : int
-      ; nodes = (counts.nodes : int)
-      ; captures = (counts.captures : int)
-      ; en_passant = (counts.en_passant : int)
-      ; castles = (counts.castles : int)
-      ; promotions = (counts.promotions : int)
-      ; checks = (counts.checks : int)
-      ; checkmates = (counts.checkmates : int)
-      }])
+    [%sexp (counts : counts)])
   |> Expectable.print
 ;;
 
 let%expect_test "perft from startpos" =
-  table Test_positions.startpos ~depths:5;
+  table Fens.startpos ~depths:5;
   [%expect
     {|
     ┌───────┬─────────┬──────────┬────────────┬─────────┬────────────┬────────┬────────────┐
@@ -104,7 +97,7 @@ let%expect_test "perft from startpos" =
 ;;
 
 let%expect_test "perft from kiwipete" =
-  table Test_positions.kiwipete ~depths:4;
+  table Fens.kiwipete ~depths:4;
   [%expect
     {|
     ┌───────┬─────────┬──────────┬────────────┬─────────┬────────────┬────────┬────────────┐
@@ -119,7 +112,7 @@ let%expect_test "perft from kiwipete" =
 ;;
 
 let%expect_test "perft from endgame" =
-  table Test_positions.endgame ~depths:4;
+  table Fens.endgame ~depths:4;
   [%expect
     {|
     ┌───────┬───────┬──────────┬────────────┬─────────┬────────────┬────────┬────────────┐
@@ -134,7 +127,7 @@ let%expect_test "perft from endgame" =
 ;;
 
 let%expect_test "perft from promotions" =
-  table Test_positions.promotions ~depths:4;
+  table Fens.promotions ~depths:4;
   [%expect
     {|
     ┌───────┬────────┬──────────┬────────────┬─────────┬────────────┬────────┬────────────┐
@@ -149,7 +142,7 @@ let%expect_test "perft from promotions" =
 ;;
 
 let%expect_test "perft from tricky" =
-  table Test_positions.tricky ~depths:4;
+  table Fens.tricky ~depths:4;
   [%expect
     {|
     ┌───────┬─────────┬──────────┬────────────┬─────────┬────────────┬────────┬────────────┐
@@ -164,7 +157,7 @@ let%expect_test "perft from tricky" =
 ;;
 
 let%expect_test "perft from midgame" =
-  table Test_positions.midgame ~depths:4;
+  table Fens.midgame ~depths:4;
   [%expect
     {|
     ┌───────┬─────────┬──────────┬────────────┬─────────┬────────────┬────────┬────────────┐
