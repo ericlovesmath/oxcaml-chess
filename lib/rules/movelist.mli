@@ -23,6 +23,8 @@ val length : t @ local read -> i64
 val get : t @ local read -> i64 -> Move.t
 [@@zero_alloc strict]
 
+val iter : t @ local read -> f:(Move.t -> unit) @ local -> unit
+
 (** The first match *)
 val find
   :  t @ local read

@@ -8,6 +8,6 @@
   expectable
   unboxed_datatypes)
  (preprocess
-  (pps ppx_jane ppx_for_loop))
+  (pps ppx_jane))
  (inline_tests
   (flags -source-tree-root .)))

@@ -52,16 +52,14 @@ let check position move after =
 let rec walk position ~depth counts =
   let moves = Movelist.create () in
   Movegen.generate position ~into:moves;
-  for%loop.I64 i = #0L to (Movelist.length moves [@for.exclusive]) do
-    let move = Movelist.get moves i in
+  Movelist.iter moves ~f:(fun move ->
     let after = Position.make_move position move in
     check position move after;
     if Position.is_legal position move
     then (
       count counts move;
       if depth > 1 then walk after ~depth:(depth - 1) counts)
-    else counts.illegal <- counts.illegal + 1
-  done
+    else counts.illegal <- counts.illegal + 1)
 ;;
 
 (* The counts show that every kind of move was really checked *)

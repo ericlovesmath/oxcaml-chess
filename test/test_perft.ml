@@ -1,5 +1,4 @@
 open Core
-open Ox
 open Oxcaml_chess
 open Common
 
@@ -58,15 +57,14 @@ let record counts move (after @ local) ~movelists =
 let rec walk (position @ local) depth counts ~movelists =
   let moves = Iarray.get movelists depth in
   Movegen.generate position ~into:moves;
-  for%loop.I64 i = #0L to (Movelist.length moves [@for.exclusive]) do
-    let move = Movelist.get moves i in
+  Movelist.iter moves ~f:(fun move ->
     if Position.is_legal position move
     then (
       let after = (Position.make_move [@alloc stack]) position move in
       if depth = 1
       then record counts move after ~movelists [@nontail]
-      else walk after (depth - 1) counts ~movelists [@nontail])
-  done
+      else walk after (depth - 1) counts ~movelists [@nontail]))
+  [@nontail]
 ;;
 
 let table fen ~depths =

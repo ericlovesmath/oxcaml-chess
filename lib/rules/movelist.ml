@@ -36,6 +36,12 @@ let get (t @ local read) i =
   [%addr !(t.entries.(i).#move)] [@mode local read] [@nontail]
 ;;
 
+let[@inline] iter (t @ local read) ~(f @ local) =
+  for%loop.I64 i = #0L to (length t [@for.exclusive]) do
+    f (get t i)
+  done
+;;
+
 let find (t @ local read) ~(f @ local) =
   let rec go i =
     if i >= t.length
