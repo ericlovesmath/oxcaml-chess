@@ -1,5 +1,7 @@
 (** The placement of pieces on the board, kind-major layout *)
 
+open Ox
+
 (* NOTE: [private] just to avoid having to write out kind annotation *)
 type t = private
   #{ pawns : Bitboard.t
@@ -17,8 +19,6 @@ type placed =
   { piece : Piece.t
   ; square : Square.t
   }
-
-val empty : t
 
 (** Undefined if two pieces share a square *)
 val of_pieces : placed list -> t
@@ -45,10 +45,9 @@ val char_at : t -> Square.t -> char
 [@@zero_alloc strict]
 
 val king_square : t -> Piece.Color.t -> Square.t [@@zero_alloc strict]
-val toggle_piece : t -> Piece.t -> Square.t -> t [@@zero_alloc strict]
 
-(** Moves [piece] in a single pass over the three affected boards *)
-val move_piece : t -> Piece.t -> from:Square.t -> to_:Square.t -> t
+(** Plays a pseudolegal move by the given color, changing the board in place *)
+val make_move : t Addr.t @ local -> Piece.Color.t -> Move.t -> unit
 [@@zero_alloc strict]
 
 (** Checks that the cached aggregates agree with the six kind boards *)

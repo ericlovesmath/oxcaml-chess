@@ -47,9 +47,7 @@ let to_board_exn s =
         let%map.Option color, kind = piece in
         ({ piece = #{ color; kind }; square = Square.create ~rank ~file } : Board.placed)))
   in
-  let board = Board.of_pieces pieces in
-  Board.invariant board;
-  board
+  Board.of_pieces pieces
 ;;
 
 let of_position pos =

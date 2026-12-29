@@ -7,6 +7,7 @@ type kind =
   | Double_push
   | En_passant
   | Castle
+[@@deriving enumerate]
 
 type t = i64
 
@@ -26,11 +27,10 @@ let index_of_move_kind = function
   | Castle -> #3L
 ;;
 
-let[@inline] move_kind_of_index = function
-  | #0L -> Normal
-  | #1L -> Double_push
-  | #2L -> En_passant
-  | _ -> Castle
+let kind_by_index = Iarray.of_list all_of_kind
+
+let[@inline] move_kind_of_index index =
+  Iarray.unsafe_get kind_by_index (I64.to_int_trunc index)
 ;;
 
 (* Field Accessors *)

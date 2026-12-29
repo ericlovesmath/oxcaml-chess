@@ -2,4 +2,4 @@
  (name chess_primitives)
  (libraries core ox unboxed_datatypes)
  (preprocess
-  (pps ppx_jane)))
+  (pps ppx_jane ppx_ox)))

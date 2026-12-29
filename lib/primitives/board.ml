@@ -19,16 +19,25 @@ type placed =
   ; square : Square.t
   }
 
-let empty =
-  #{ pawns = B.empty
-   ; knights = B.empty
-   ; bishops = B.empty
-   ; rooks = B.empty
-   ; queens = B.empty
-   ; kings = B.empty
-   ; white = B.empty
-   ; black = B.empty
-   ; occupancy = B.empty
+let of_pieces pieces =
+  let squares ~f =
+    (List.fold [@kind value_or_null bits64])
+      pieces
+      ~init:B.empty
+      ~f:(fun squares placed ->
+        if f placed.piece then B.set squares placed.square else squares)
+  in
+  let kind kind = squares ~f:(fun piece -> Piece.Kind.equal piece.#kind kind) in
+  let color color = squares ~f:(fun piece -> Piece.Color.equal piece.#color color) in
+  #{ pawns = kind Pawn
+   ; knights = kind Knight
+   ; bishops = kind Bishop
+   ; rooks = kind Rook
+   ; queens = kind Queen
+   ; kings = kind King
+   ; white = color White
+   ; black = color Black
+   ; occupancy = squares ~f:(fun _ -> true)
    }
 ;;
 
@@ -67,82 +76,88 @@ let[@inline] kind_at t square : Piece.Kind.t or_null =
   then This Rook
   else if B.mem t.#queens square
   then This Queen
-  else if B.mem t.#kings square
-  then This King
-  else Null
-;;
-
-let color_at t square : Piece.Color.t or_null =
-  if B.mem t.#white square
-  then This White
-  else if B.mem t.#black square
-  then This Black
-  else Null
+  else This King
 ;;
 
 let[@inline] king_square t color = B.lowest_square (piece_board t #{ color; kind = King })
 
-let toggle t (piece : Piece.t) mask =
-  let t =
-    match piece.#kind with
-    | Pawn -> #{ t with pawns = B.(t.#pawns lxor mask) }
-    | Knight -> #{ t with knights = B.(t.#knights lxor mask) }
-    | Bishop -> #{ t with bishops = B.(t.#bishops lxor mask) }
-    | Rook -> #{ t with rooks = B.(t.#rooks lxor mask) }
-    | Queen -> #{ t with queens = B.(t.#queens lxor mask) }
-    | King -> #{ t with kings = B.(t.#kings lxor mask) }
-  in
-  let occupancy = B.(t.#occupancy lxor mask) in
-  match piece.#color with
-  | White -> #{ t with white = B.(t.#white lxor mask); occupancy }
-  | Black -> #{ t with black = B.(t.#black lxor mask); occupancy }
+let[@inline] kind_addr (board : t Addr.t @ local) (kind : Piece.Kind.t) = exclave_
+  match kind with
+  | Pawn -> [%addr board.#pawns] [@mode local]
+  | Knight -> [%addr board.#knights] [@mode local]
+  | Bishop -> [%addr board.#bishops] [@mode local]
+  | Rook -> [%addr board.#rooks] [@mode local]
+  | Queen -> [%addr board.#queens] [@mode local]
+  | King -> [%addr board.#kings] [@mode local]
 ;;
 
-let toggle_piece t piece square = toggle t piece (B.of_square square)
-
-let of_pieces pieces =
-  let rec go board = function
-    | [] -> board
-    | { piece; square } :: rest -> go (toggle_piece board piece square) rest
-  in
-  go empty pieces
+let[@inline] color_addr (board : t Addr.t @ local) (color : Piece.Color.t) = exclave_
+  match color with
+  | White -> [%addr board.#white] [@mode local]
+  | Black -> [%addr board.#black] [@mode local]
 ;;
 
-let move_piece t piece ~from ~to_ = toggle t piece B.(of_square from lor of_square to_)
+(** Flips the squares in [mask] on a single bitboard *)
+let[@inline] flip (addr : B.t Addr.t @ local) mask = [%addr addr := B.( lxor ) !addr mask]
 
-let all_kinds t =
-  B.(t.#pawns lor t.#knights lor t.#bishops lor t.#rooks lor t.#queens lor t.#kings)
+(** Adds or removes [piece] on every square in [mask], so a [mask] of two squares moves it *)
+let[@inline] toggle (board : t Addr.t @ local) (piece : Piece.t) mask =
+  flip (kind_addr board piece.#kind) mask;
+  flip (color_addr board piece.#color) mask;
+  flip ([%addr board.#occupancy] [@mode local]) mask [@nontail]
 ;;
 
-let kind_count t =
-  let count = B.count in
-  I64.O.(
-    count t.#pawns
-    + count t.#knights
-    + count t.#bishops
-    + count t.#rooks
-    + count t.#queens
-    + count t.#kings)
+let[@inline] make_move (board : t Addr.t @ local) (us : Piece.Color.t) move =
+  let[@inline] ours kind mask = toggle board #{ color = us; kind } mask in
+  let from = B.of_square (Move.from move) in
+  let to_ = B.of_square (Move.to_ move) in
+  let moved = Move.moved move in
+  (match Move.captured move with
+   | Null -> ()
+   | This kind ->
+     let captured = B.of_square (Move.captured_square move) in
+     toggle board #{ color = Piece.Color.flip us; kind } captured);
+  (match Move.promotion move with
+   | Null -> ours moved B.(from lor to_)
+   | This promoted ->
+     ours moved from;
+     ours promoted to_);
+  match Move.kind move with
+  | Normal | Double_push | En_passant -> ()
+  | Castle ->
+    let #(rook_from, rook_to) = Move.castle_rook move in
+    ours Rook B.(of_square rook_from lor of_square rook_to) [@nontail]
 ;;
 
 let invariant t =
   let check condition message =
     if not condition then failwith [%string "Board.invariant: %{message}"]
   in
+  let covered =
+    (List.fold [@kind value_or_null bits64])
+      Piece.Kind.all
+      ~init:B.empty
+      ~f:(fun acc kind -> B.(acc lor kind_board t kind))
+  in
+  let count =
+    (List.fold [@kind value_or_null bits64]) Piece.Kind.all ~init:#0L ~f:(fun acc kind ->
+      I64.O.(acc + B.count (kind_board t kind)))
+  in
   check (B.is_empty B.(t.#white land t.#black)) "a square is both white and black";
   check
     (B.equal t.#occupancy B.(t.#white lor t.#black))
     "occupancy is not white lor black";
   check
-    (B.equal (all_kinds t) t.#occupancy)
+    (B.equal covered t.#occupancy)
     "the kind boards do not cover exactly the occupied squares";
-  check I64.O.(kind_count t = B.count t.#occupancy) "two kinds share a square"
+  check I64.O.(count = B.count t.#occupancy) "two kinds share a square"
 ;;
 
 let char_at t square =
-  match kind_at t square, color_at t square with
-  | This kind, This color -> Piece.to_char #{ color; kind }
-  | _ -> '.'
+  match kind_at t square with
+  | Null -> '.'
+  | This kind ->
+    Piece.to_char #{ color = (if B.mem t.#white square then White else Black); kind }
 ;;
 
 let to_string t = String.concat_lines (Square.diagram ~f:(char_at t))

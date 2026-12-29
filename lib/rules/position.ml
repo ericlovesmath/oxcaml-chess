@@ -3,8 +3,9 @@ open Ox
 open Unboxed_datatypes
 open Chess_primitives
 
+(* NOTE: [board] is only mutable so that [make_move] can update its fresh copy in place *)
 type t =
-  { board : Board.t
+  { mutable board : Board.t
   ; to_move : Piece.Color.t
   ; castling : Castling.t
   ; en_passant : Bitboard.t
@@ -172,57 +173,38 @@ let start =
 
 let%template make_move (t @ local) move =
   let us = t.to_move in
-  let them = Piece.Color.flip us in
   let from = Move.from move in
   let to_ = Move.to_ move in
   let moved = Move.moved move in
-  let board =
-    match Move.captured move with
-    | Null -> t.board
-    | This kind ->
-      Board.toggle_piece t.board #{ color = them; kind } (Move.captured_square move)
+  let left =
+    match moved with
+    | King -> Bitboard.rank_mask (Castling.home_rank us)
+    | Pawn | Knight | Bishop | Rook | Queen -> Bitboard.of_square from
   in
-  let board =
-    match Move.promotion move with
-    | Null -> Board.move_piece board #{ color = us; kind = moved } ~from ~to_
-    | This promoted ->
-      (* A promotion changes the piece's kind, so it cannot go through [move_piece] *)
-      let board = Board.toggle_piece board #{ color = us; kind = moved } from in
-      Board.toggle_piece board #{ color = us; kind = promoted } to_
-  in
-  let board =
+  let en_passant =
     match Move.kind move with
-    | Castle ->
-      let #(rook_from, rook_to) = Move.castle_rook move in
-      Board.move_piece board #{ color = us; kind = Rook } ~from:rook_from ~to_:rook_to
-    | Normal | Double_push | En_passant -> board
+    | Double_push -> Bitboard.(shift (of_square from) (Direction.forward us))
+    | Normal | En_passant | Castle -> Bitboard.empty
   in
-  { board
-  ; to_move = them
-  ; castling =
-      (let left =
-         match moved with
-         | King -> Bitboard.rank_mask (Castling.home_rank us)
-         | Pawn | Knight | Bishop | Rook | Queen -> Bitboard.of_square from
-       in
-       Castling.revoke t.castling (Bitboard.set left to_))
-  ; en_passant =
-      (match Move.kind move with
-       | Double_push -> Bitboard.(shift (of_square from) (Direction.forward us))
-       | Normal | En_passant | Castle -> Bitboard.empty)
-  ; halfmove_clock =
-      (if Piece.Kind.equal moved Pawn || Move.is_capture move
-       then 0
-       else t.halfmove_clock + 1)
-  ; fullmove_number =
-      (t.fullmove_number
-       +
-       match us with
-       | White -> 0
-       | Black -> 1)
-  }
-  [@exclave_if_stack a]
-[@@alloc a = (heap, stack)]
+  let halfmove_clock =
+    if Piece.Kind.equal moved Pawn || Move.is_capture move
+    then 0
+    else t.halfmove_clock + 1
+  in
+  let fullmove_number =
+    match us with
+    | White -> t.fullmove_number
+    | Black -> t.fullmove_number + 1
+  in
+  let castling = Castling.revoke t.castling (Bitboard.set left to_) in
+  let to_move = Piece.Color.flip us in
+  (let after =
+     { t with to_move; castling; en_passant; halfmove_clock; fullmove_number }
+   in
+   Board.make_move ([%addr after.board] [@mode local]) us move;
+   after)
+  [@exclave_if_local m ~reasons:[ May_return_local ]]
+[@@alloc a @ m = (heap @ global, stack @ local)]
 ;;
 
 let color_name (color : Piece.Color.t) =

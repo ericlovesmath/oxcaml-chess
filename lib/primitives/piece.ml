@@ -51,13 +51,10 @@ module Kind = struct
     | King -> #5L
   ;;
 
-  let[@inline] unsafe_of_index = function
-    | #0L -> Pawn
-    | #1L -> Knight
-    | #2L -> Bishop
-    | #3L -> Rook
-    | #4L -> Queen
-    | _ -> King
+  let by_index = Iarray.of_list all
+
+  let[@inline] unsafe_of_index index =
+    Iarray.unsafe_get by_index (Ox.I64.to_int_trunc index)
   ;;
 
   let of_char c =
