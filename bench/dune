@@ -1,0 +1,15 @@
+; Release only, as timings from any other profile are misleading
+
+(executables
+ (names bench_search bench_node)
+ (enabled_if
+  (= %{profile} release))
+ (libraries
+  ox
+  oxcaml_chess
+  oxcaml_chess_test
+  core
+  core_bench
+  core_unix.command_unix)
+ (preprocess
+  (pps ppx_jane)))

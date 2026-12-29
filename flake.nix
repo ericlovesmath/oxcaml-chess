@@ -57,7 +57,9 @@
 
       devShells.${system}.default = pkgs.mkShell {
         inputsFrom = [ packages.oxcaml-chess ];
-        packages = map (name: packages.${name}) (lib.attrNames editorTools);
+        packages = map (name: packages.${name}) (lib.attrNames editorTools) ++ [
+          pkgs.linuxPackages.perf
+        ];
       };
     };
 }
