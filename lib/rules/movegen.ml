@@ -5,22 +5,14 @@ open I64.O
 module B = Bitboard
 module D = Bitboard.Direction
 
-let[@inline] iter squares ~(f @ local) =
-  let mutable squares = squares in
-  while not (B.is_empty squares) do
-    f (B.lowest_square squares);
-    squares <- B.remove_lowest squares
-  done
-;;
-
-let[@inline] step board ~moved ~from ~to_ =
-  match Board.kind_at board to_ with
+let[@inline] step (position @ local) ~moved ~from ~to_ =
+  match Board.kind_at (Position.board position) to_ with
   | Null -> Move.quiet ~moved ~from ~to_
   | This captured -> Move.capture ~moved ~captured ~from ~to_
 ;;
 
 (* TODO: [Pawn] is unreachable, probably should handle that properly... *)
-let attacks_of ~occupancy ~kind square =
+let[@inline] attacks_of ~occupancy ~kind square =
   match (kind : Piece.Kind.t) with
   | Knight -> Attacks.knight square
   | Bishop -> Attacks.bishop ~occupancy square
@@ -30,71 +22,78 @@ let attacks_of ~occupancy ~kind square =
   | Pawn -> B.empty
 ;;
 
-(** Every move but the pawns' and castling that lands in [targets] *)
-let emit_pieces (position @ local) ~targets (moves @ local) =
+let[@inline] emit_kind (position @ local) (moves @ local) ~targets kind =
   let board = Position.board position in
   let color = Position.to_move position in
   let occupancy = Board.occupancy board in
-  let emit_from kind from =
-    iter
-      B.(attacks_of ~occupancy ~kind from land targets)
-      ~f:(fun to_ -> Movelist.push moves (step board ~moved:kind ~from ~to_)) [@nontail]
-  in
-  let emit kind =
-    iter
-      (Board.piece_board board #{ color; kind })
-      ~f:(fun from -> emit_from kind from) [@nontail]
-  in
-  emit Knight;
-  emit Bishop;
-  emit Rook;
-  emit Queen;
-  emit King [@nontail]
+  let mutable pieces = Board.piece_board board #{ color; kind } in
+  while not (B.is_empty pieces) do
+    let from = B.lowest_square pieces in
+    let mutable reached = B.(attacks_of ~occupancy ~kind from land targets) in
+    while not (B.is_empty reached) do
+      let to_ = B.lowest_square reached in
+      Movelist.push moves (step position ~moved:kind ~from ~to_);
+      reached <- B.remove_lowest reached
+    done;
+    pieces <- B.remove_lowest pieces
+  done
 ;;
 
-(* A pawn never moves backwards, so reaching either back rank is a promotion *)
+(** Every move but the pawns' and castling that lands in [targets] *)
+let emit_pieces (position @ local) (moves @ local) ~targets =
+  emit_kind position moves ~targets Knight;
+  emit_kind position moves ~targets Bishop;
+  emit_kind position moves ~targets Rook;
+  emit_kind position moves ~targets Queen;
+  emit_kind position moves ~targets King
+;;
+
+(** A pawn never moves backwards, so reaching either back rank is a promotion *)
 let back_ranks = B.(rank_mask 0 lor rank_mask 7)
+
+let emit_promotions (position @ local) (moves @ local) ~from ~to_ =
+  let captured = Board.kind_at (Position.board position) to_ in
+  let[@inline] promote to_kind =
+    Movelist.push moves (Move.promote ~to_kind ~captured ~from ~to_)
+  in
+  promote Queen;
+  promote Rook;
+  promote Bishop;
+  promote Knight [@nontail]
+;;
+
+(** Pawns move as a set, so each origin is found by stepping [delta] back *)
+let emit_pawns (position @ local) (moves @ local) arrived ~delta =
+  let mutable arrived = arrived in
+  while not (B.is_empty arrived) do
+    let to_ = B.lowest_square arrived in
+    let from = Square.unsafe_offset to_ (-delta) in
+    if B.mem back_ranks to_
+    then emit_promotions position moves ~from ~to_
+    else if B.mem (Position.en_passant position) to_
+    then Movelist.push moves (Move.en_passant ~from ~to_)
+    else if I64.abs delta = #16L
+    then Movelist.push moves (Move.double_push ~from)
+    else Movelist.push moves (step position ~moved:Pawn ~from ~to_);
+    arrived <- B.remove_lowest arrived
+  done
+;;
 
 let emit_noisy_pawns (position @ local) (moves @ local) =
   let board = Position.board position in
   let to_move = Position.to_move position in
-  let en_passant = Position.en_passant position in
   let pawns = Board.piece_board board #{ color = to_move; kind = Pawn } in
   let them = Board.color_board board (Piece.Color.flip to_move) in
+  let capturable = B.(them lor Position.en_passant position) in
   let forward = D.forward to_move in
-  (* Destinations *)
-  let advanced = B.shift pawns forward in
-  let east = B.shift advanced D.East
-  and west = B.shift advanced D.West in
-  (* Step back to each origin *)
   let ahead = D.delta forward in
-  let ahead_east = ahead + D.delta D.East
-  and ahead_west = ahead + D.delta D.West in
-  let advance delta to_ =
-    let from = Square.unsafe_offset to_ (-delta) in
-    if B.mem back_ranks to_
-    then (
-      let captured = Board.kind_at board to_ in
-      let promote to_kind =
-        Movelist.push moves (Move.promote ~to_kind ~captured ~from ~to_)
-      in
-      (* Trying Queen promotion first because... that seems reasonably better *)
-      promote Queen;
-      promote Rook;
-      promote Bishop;
-      promote Knight [@nontail])
-    else Movelist.push moves (step board ~moved:Pawn ~from ~to_)
-  in
-  let pass delta to_ =
-    Movelist.push moves (Move.en_passant ~from:(Square.unsafe_offset to_ (-delta)) ~to_)
-  in
-  iter
-    B.((advanced land back_ranks) - Board.occupancy board)
-    ~f:(fun to_ -> advance ahead to_);
-  iter B.(east land them) ~f:(fun to_ -> advance ahead_east to_);
-  iter B.(west land them) ~f:(fun to_ -> advance ahead_west to_);
-  iter B.(east land en_passant) ~f:(fun to_ -> pass ahead_east to_);
-  iter B.(west land en_passant) ~f:(fun to_ -> pass ahead_west to_) [@nontail]
+  let advanced = B.shift pawns forward in
+  let promoted = B.((advanced land back_ranks) - Board.occupancy board) in
+  let east = B.(shift advanced D.East land capturable) in
+  let west = B.(shift advanced D.West land capturable) in
+  emit_pawns position moves promoted ~delta:ahead;
+  emit_pawns position moves east ~delta:(ahead + D.delta D.East);
+  emit_pawns position moves west ~delta:(ahead + D.delta D.West)
 ;;
 
 let emit_quiet_pawns (position @ local) (moves @ local) =
@@ -112,15 +111,8 @@ let emit_quiet_pawns (position @ local) (moves @ local) =
   (* Push twice and keep what lands rather than testing home ranks *)
   let pushed = B.(shift pawns forward land vacant) in
   let pushed_twice = B.(shift (pushed land rank_mask staging) forward land vacant) in
-  iter
-    B.(pushed - back_ranks)
-    ~f:(fun to_ ->
-      let from = Square.unsafe_offset to_ (-ahead) in
-      Movelist.push moves (Move.quiet ~moved:Pawn ~from ~to_));
-  iter pushed_twice ~f:(fun to_ ->
-    let from = Square.unsafe_offset to_ (-(ahead * #2L)) in
-    Movelist.push moves (Move.double_push ~from))
-  [@nontail]
+  emit_pawns position moves B.(pushed - back_ranks) ~delta:ahead;
+  emit_pawns position moves pushed_twice ~delta:(ahead * #2L)
 ;;
 
 let rec none_attacked (position @ local) squares =
@@ -136,7 +128,7 @@ let file_e = B.file_mask 4
 let file_f = B.file_mask 5
 let file_g = B.file_mask 6
 
-let emit_castle (position @ local) ~side moves =
+let emit_castle (position @ local) moves ~side =
   let to_move = Position.to_move position in
   let #(between, crossed) =
     match (side : Castling.Side.t) with
@@ -153,16 +145,17 @@ let emit_castle (position @ local) ~side moves =
 let emit_quiets (position @ local) (moves @ local) =
   let vacant = B.lnot (Board.occupancy (Position.board position)) in
   emit_quiet_pawns position moves;
-  emit_pieces position ~targets:vacant moves;
-  emit_castle position ~side:Kingside moves;
-  emit_castle position ~side:Queenside moves
+  emit_pieces position moves ~targets:vacant;
+  emit_castle position moves ~side:Kingside;
+  emit_castle position moves ~side:Queenside
 ;;
 
 let generate_noisy position ~into:moves =
   let them = Piece.Color.flip (Position.to_move position) in
+  let targets = Board.color_board (Position.board position) them in
   Movelist.clear moves;
   emit_noisy_pawns position moves;
-  emit_pieces position ~targets:(Board.color_board (Position.board position) them) moves
+  emit_pieces position moves ~targets
 ;;
 
 let generate_quiets position ~into:moves =
