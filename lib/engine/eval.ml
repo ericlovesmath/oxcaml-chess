@@ -84,19 +84,9 @@ let king_table =
 ;;
 [@@@ocamlformat "enable"]
 
-let piece_value (piece : Piece.Kind.t) =
-  match piece with
-  | Pawn -> #100L
-  | Knight -> #300L
-  | Bishop -> #330L
-  | Rook -> #500L
-  | Queen -> #900L
-  | King -> #2000L (* The two kings cancel so the value is arbitrarily large *)
-;;
-
 let with_value kind table =
   (Iarray.init [@kind bits64]) (Iarray.length table) ~f:(fun i ->
-    piece_value kind + I64.of_int (Iarray.get table i))
+    Piece.Kind.value kind + I64.of_int (Iarray.get table i))
 ;;
 
 let tables =
@@ -109,10 +99,9 @@ let tables =
   :]
 ;;
 
-let table kind = Iarray.unsafe_get tables (I64.to_int_trunc (Piece.Kind.to_index kind))
-
 (** Value to its owner of a [color] piece on [square] *)
-let[@inline] value table (color : Piece.Color.t) square =
+let[@inline] value (color : Piece.Color.t) kind square =
+  let table = Iarray.unsafe_get tables (I64.to_int_trunc (Piece.Kind.to_index kind)) in
   let square =
     match color with
     | White -> Square.flip_rank square
@@ -121,46 +110,52 @@ let[@inline] value table (color : Piece.Color.t) square =
   [%addr.imm.unsafe !(table.(Square.to_i64 square))]
 ;;
 
-let sum_squares color kind squares =
-  let table = table kind in
-  let mutable squares = squares in
+type t =
+  #{ to_move : Piece.Color.t
+   ; score : i64
+   }
+
+let sum_pieces board color =
+  let mutable squares = Board.color_board board color in
   let mutable total = #0L in
   while not (B.is_empty squares) do
-    total <- total + value table color (B.lowest_square squares);
+    let square = B.lowest_square squares in
+    (match Board.kind_at board square with
+     | Null -> ()
+     | This kind -> total <- total + value color kind square);
     squares <- B.remove_lowest squares
   done;
   total
 ;;
 
-let sum_pieces board color =
-  let[@inline] sum kind =
-    sum_squares color kind (Board.piece_board board #{ color; kind })
-  in
-  sum Pawn + sum Knight + sum Bishop + sum Rook + sum Queen + sum King
-;;
-
-let score (position @ local) =
+let of_position (position @ local) =
   let board = Position.board position in
   let us = Position.to_move position in
-  sum_pieces board us - sum_pieces board (Piece.Color.flip us)
+  let them = Piece.Color.flip us in
+  #{ to_move = us; score = sum_pieces board us - sum_pieces board them }
 ;;
 
-let delta (position @ local) move =
-  let color = Position.to_move position in
+let make_move t move =
+  let us = t.#to_move in
+  let them = Piece.Color.flip us in
   let moved = Move.moved move in
   let arrived = Or_null.value (Move.promotion move) ~default:moved in
   let taken =
     match Move.captured move with
     | Null -> #0L
-    | This kind -> value (table kind) (Piece.Color.flip color) (Move.captured_square move)
+    | This kind -> value them kind (Move.captured_square move)
   in
-  let[@inline] ours kind square = value (table kind) color square in
   let rook =
     match Move.kind move with
     | Castle ->
       let #(rook_from, rook_to) = Move.castle_rook move in
-      ours Rook rook_to - ours Rook rook_from
+      value us Rook rook_to - value us Rook rook_from
     | Normal | Double_push | En_passant -> #0L
   in
-  ours arrived (Move.to_ move) - ours moved (Move.from move) + taken + rook
+  let gain =
+    value us arrived (Move.to_ move) - value us moved (Move.from move) + taken + rook
+  in
+  #{ to_move = them; score = -(t.#score + gain) }
 ;;
+
+let score t = t.#score

@@ -1,16 +1,17 @@
-(** Static evaluation of board in centipawns, positive for the side to move *)
+(** Static evaluation of a position *)
 
 open Ox
 open Chess_primitives
 open Chess_rules
 
-(** Value of a position *)
-val score : Position.t @ local -> i64 [@@zero_alloc strict]
+(** Evaluation of one position, updated move by move *)
+type t : immediate & bits64
 
-(** Change in [score] after [move] is applied to [position] *)
-val delta : Position.t @ local -> Move.t -> i64
+val of_position : Position.t @ local -> t [@@zero_alloc strict]
+
+(** Evaluation after a move by the side to move *)
+val make_move : t -> Move.t -> t
 [@@zero_alloc strict]
 
-(** Material values in centipawns *)
-val piece_value : Piece.Kind.t -> i64
-[@@zero_alloc strict]
+(** Centipawns, positive for the side to move *)
+val score : t -> i64 [@@zero_alloc strict]

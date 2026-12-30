@@ -16,12 +16,12 @@ let score move =
   let capture =
     match Move.captured move with
     | Null -> #0L
-    | This victim -> Eval.piece_value victim - aggressor_value (Move.moved move)
+    | This victim -> Piece.Kind.value victim - aggressor_value (Move.moved move)
   in
   let promotion =
     match Move.promotion move with
     | Null -> #0L
-    | This kind -> Eval.piece_value kind - Eval.piece_value Pawn
+    | This kind -> Piece.Kind.value kind - Piece.Kind.value Pawn
   in
   capture + promotion
 ;;

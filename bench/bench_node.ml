@@ -29,9 +29,11 @@ let make_move () =
     ignore (Sys.opaque_identity ((Position.make_move [@alloc stack]) kiwipete move)))
 ;;
 
+let kiwipete_eval = Eval.of_position kiwipete
+
 let eval () =
   Movelist.iter moves ~f:(fun move ->
-    ignore (Sys.opaque_identity (Eval.delta kiwipete move)))
+    ignore (Sys.opaque_identity (Eval.make_move kiwipete_eval move)))
 ;;
 
 let test name f = Bench.Test.create ~name f

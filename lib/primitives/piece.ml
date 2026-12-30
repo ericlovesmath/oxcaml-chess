@@ -51,6 +51,15 @@ module Kind = struct
     | King -> #5L
   ;;
 
+  let value = function
+    | Pawn -> #100L
+    | Knight -> #300L
+    | Bishop -> #330L
+    | Rook -> #500L
+    | Queen -> #900L
+    | King -> #2000L (* The two kings cancel so the value is arbitrarily large *)
+  ;;
+
   let by_index = Iarray.of_list all
 
   let[@inline] unsafe_of_index index =

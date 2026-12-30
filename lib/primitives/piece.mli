@@ -32,6 +32,9 @@ module Kind : sig
   (** Case-insensitive, [None] for invalid FEN *)
   val of_char : char -> t option
 
+  (** Material value in centipawns *)
+  val value : t -> i64 [@@zero_alloc strict]
+
   (** [Pawn = 0] up to [King = 5] *)
   val to_index : t -> i64 [@@zero_alloc strict]
 

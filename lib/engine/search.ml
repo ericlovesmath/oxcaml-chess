@@ -29,16 +29,16 @@ type node =
    ; ply : i64
    ; alpha : i64
    ; beta : i64
-   ; score : i64
+   ; eval : Eval.t
    }
 
 (** Node one ply deeper with the turn flipped *)
-let child_of node ~bound ~delta =
+let child_of node ~bound ~eval =
   #{ depth = node.#depth - #1L
    ; ply = node.#ply + #1L
    ; alpha = -node.#beta
    ; beta = -bound
-   ; score = -(node.#score + delta)
+   ; eval
    }
 ;;
 
@@ -84,15 +84,19 @@ let fold_moves (position @ local) ~beta ~init ~(f @ local) =
 (** Negamax with alpha-beta pruning, returns the best score and the move *)
 let rec negamax (position @ local) node =
   if node.#depth = #0L
-  then #{ score = node.#score; move = (Option_u.none [@kind bits64]) (); nodes = #1L }
+  then
+    #{ score = Eval.score node.#eval
+     ; move = (Option_u.none [@kind bits64]) ()
+     ; nodes = #1L
+     }
   else (
     let init = #{ score = -inf; move = (Option_u.none [@kind bits64]) (); nodes = #1L } in
     let best =
       fold_moves position ~beta:node.#beta ~init ~f:(fun best move ->
         let after = (Position.make_move [@alloc stack]) position move in
         let bound = I64.max node.#alpha best.#score in
-        let delta = Eval.delta position move in
-        let child = negamax after (child_of node ~bound ~delta) in
+        let eval = Eval.make_move node.#eval move in
+        let child = negamax after (child_of node ~bound ~eval) in
         improve best move ~child)
     in
     (* Nothing beat [-inf], so nothing was legal *)
@@ -102,8 +106,8 @@ let rec negamax (position @ local) node =
 ;;
 
 let search (position @ local) ~depth =
-  let score = Eval.score position in
+  let eval = Eval.of_position position in
   negamax
     position
-    #{ depth = I64.of_int depth; ply = #0L; alpha = -inf; beta = inf; score }
+    #{ depth = I64.of_int depth; ply = #0L; alpha = -inf; beta = inf; eval }
 ;;

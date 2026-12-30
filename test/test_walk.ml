@@ -36,8 +36,11 @@ let check position move after =
   if Position.is_legal position move
   then (
     require (Option.is_none broken) "a legal move breaks the invariant";
-    let expected = I64.O.(-(Eval.score position + Eval.delta position move)) in
-    require (I64.equal (Eval.score after) expected) "Eval.delta disagrees with Eval.score";
+    let updated = Eval.make_move (Eval.of_position position) move in
+    let from_scratch = Eval.of_position after in
+    require
+      (I64.equal (Eval.score updated) (Eval.score from_scratch))
+      "Eval.make_move disagrees with Eval.of_position";
     let fen = Fen.of_position after in
     let round_trip = Fen.of_position (Fen.to_position_exn fen) in
     require (String.equal fen round_trip) "FEN does not round trip")
