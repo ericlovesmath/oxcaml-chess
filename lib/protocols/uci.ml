@@ -11,7 +11,7 @@ type report =
    }
 
 (** How deep a [go] searches when the GUI did not ask for a depth *)
-let default_depth = 4
+let default_depth = #4L
 
 let max_depth = 128
 
@@ -24,7 +24,7 @@ module Command = struct
         { start : (Position.t, string) Result.t
         ; moves : string list
         }
-    | Go of { depth : int }
+    | Go of { depth : i64 }
     | Display (* Custom command to dump debug information *)
     | Quit
     | Ignored
@@ -33,7 +33,7 @@ module Command = struct
   let rec parse_depth = function
     | "depth" :: depth :: _ ->
       (match Int.of_string_opt depth with
-       | Some depth -> Int.clamp_exn depth ~min:1 ~max:max_depth
+       | Some depth -> I64.of_int (Int.clamp_exn depth ~min:1 ~max:max_depth)
        | None -> default_depth)
     | _ :: rest -> parse_depth rest
     | [] -> default_depth
@@ -93,7 +93,7 @@ let go ~choose ~depth position =
     | T #(None, _) -> "0000"
     | T #(Some, move) -> Move.to_string move
   in
-  [ [%string "info depth %{depth#Int} score cp %{score#I64} nodes %{nodes#I64}"]
+  [ [%string "info depth %{depth#I64} score cp %{score#I64} nodes %{nodes#I64}"]
   ; [%string "bestmove %{best}"]
   ]
 ;;

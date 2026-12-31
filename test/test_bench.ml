@@ -6,31 +6,30 @@ open Oxcaml_chess
 open Common
 
 (* [Gc.allocated_words] is [major - promoted + minor]. *)
-let measure (name, fen, depth) =
+let measure name fen ~depth =
   let position = Fen.to_position_exn fen in
   let before = Gc.allocated_words () in
-  let #{ Search.score; move; nodes } = Search.search position ~depth in
+  let (#{ score; move; nodes } : Search.result) = Search.search position ~depth in
   let words = Gc.allocated_words () - before in
   [%sexp
     { position = (name : string)
-    ; depth : int
-    ; nodes : I64.t
+    ; depth : i64
+    ; nodes : i64
     ; words : int
-    ; score : I64.t
+    ; score : i64
     ; move = (san_or_none move : string)
     }]
 ;;
 
 let%expect_test "search work per position" =
   Fens.
-    [ "startpos", startpos, 4
-    ; "kiwipete", kiwipete, 4
-    ; "midgame", midgame, 4
-    ; "endgame", endgame, 5
-    ; "promotions", promotions, 4
-    ; "tricky", tricky, 4
+    [ measure "startpos" startpos ~depth:#4L
+    ; measure "kiwipete" kiwipete ~depth:#4L
+    ; measure "midgame" midgame ~depth:#4L
+    ; measure "endgame" endgame ~depth:#5L
+    ; measure "promotions" promotions ~depth:#4L
+    ; measure "tricky" tricky ~depth:#4L
     ]
-  |> List.map ~f:measure
   |> Expectable.print;
   [%expect
     {|

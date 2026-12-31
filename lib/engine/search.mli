@@ -10,5 +10,13 @@ type result =
    ; nodes : i64 (** Positions visited (including leaves) *)
    }
 
-(** Choosing a move for the side to move *)
-val search : Position.t @ local -> depth:int -> result
+(** Best move for the side to move, looking [depth] half-moves ahead *)
+val search : Position.t @ local -> depth:i64 -> result
+
+(** Searches up to [max_depth], and returns the last one that finished before
+    [should_stop] said so. [should_stop] is called at every leaf at every depth. *)
+val iterative_deepening
+  :  Position.t @ local
+  -> max_depth:i64
+  -> should_stop:(unit -> bool) @ local
+  -> result

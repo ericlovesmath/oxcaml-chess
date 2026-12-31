@@ -19,6 +19,9 @@ let mate ply = #100_000L - ply
 (** NOTE: Using a large number rather than [I64.max_value] as negation overflows *)
 let inf = #1_000_000L
 
+(** Abandons a search partway through *)
+exception Stopped
+
 (** If no legal moves, we assume mate if the side to move is in check, stalemate otherwise *)
 let terminal (position @ local) ~ply =
   if Position.in_check position then -mate ply else #0L
@@ -82,7 +85,7 @@ let fold_moves (position @ local) ~beta ~init ~(f @ local) =
 (* TODO: We do not check terminal checks very well, which is a problem... need to fix with
    some kind of [unmove] maybe? *)
 (** Negamax with alpha-beta pruning, returns the best score and the move *)
-let rec negamax (position @ local) node =
+let rec negamax (position @ local) ~(should_stop @ local) node =
   if node.#depth = #0L
   then
     #{ score = Eval.score node.#eval
@@ -90,13 +93,14 @@ let rec negamax (position @ local) node =
      ; nodes = #1L
      }
   else (
+    if should_stop () then raise_notrace Stopped;
     let init = #{ score = -inf; move = (Option_u.none [@kind bits64]) (); nodes = #1L } in
     let best =
       fold_moves position ~beta:node.#beta ~init ~f:(fun best move ->
         let after = (Position.make_move [@alloc stack]) position move in
         let bound = I64.max node.#alpha best.#score in
         let eval = Eval.make_move node.#eval move in
-        let child = negamax after (child_of node ~bound ~eval) in
+        let child = negamax after ~should_stop (child_of node ~bound ~eval) in
         improve best move ~child)
     in
     (* Nothing beat [-inf], so nothing was legal *)
@@ -105,9 +109,25 @@ let rec negamax (position @ local) node =
     | T #(Some, _) -> best)
 ;;
 
-let search (position @ local) ~depth =
+let search_or_stop (position @ local) ~depth ~(should_stop @ local) =
   let eval = Eval.of_position position in
-  negamax
-    position
-    #{ depth = I64.of_int depth; ply = #0L; alpha = -inf; beta = inf; eval }
+  negamax position ~should_stop #{ depth; ply = #0L; alpha = -inf; beta = inf; eval }
+;;
+
+let search (position @ local) ~depth =
+  search_or_stop position ~depth ~should_stop:(fun () -> false)
+;;
+
+let iterative_deepening (position @ local) ~max_depth ~(should_stop @ local) =
+  let rec go_deeper (best : result) ~depth =
+    if depth >= max_depth
+    then best
+    else (
+      let depth = depth + #1L in
+      match search_or_stop position ~depth ~should_stop with
+      | deeper -> go_deeper deeper ~depth
+      | exception Stopped -> best)
+  in
+  let first = search position ~depth:#1L in
+  go_deeper first ~depth:#1L [@nontail]
 ;;

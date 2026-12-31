@@ -16,5 +16,5 @@ type report =
 val run
   :  read_line:(unit -> string option)
   -> write_line:(string -> unit)
-  -> choose:(Position.t @ local -> depth:int -> report)
+  -> choose:(Position.t @ local -> depth:i64 -> report)
   -> unit
