@@ -1,0 +1,33 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actionhippie/swap-space@v1
+        with:
+          size: 8G
+
+      - uses: nixbuild/nix-quick-install-action@v36
+        with:
+          # Ox.Slice takes ~14GB to compile, and the runner has 16GB
+          # I really need this module to be smaller
+          nix_conf: |
+            cores = 1
+            max-jobs = 4
+
+      - uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-${{ hashFiles('flake.*', 'nix/**', '*.opam') }}
+
+      - name: Build and test
+        run: |
+          nix develop --command dune build
+          nix develop --command dune runtest
+          nix develop --command dune build --profile release
