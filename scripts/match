@@ -31,6 +31,8 @@ shift $((OPTIND - 1))
 opponent=${1:?missing opponent}
 
 book=${MATCH_BOOK:?run this from nix develop}
+concurrency=${MATCH_CONCURRENCY:-$(($(nproc) / 2 - 1))}
+
 match=_match/$(date +%F_%H-%M-%S)_vs_${opponent//[:\/]/-}
 tmp=$match.tmp
 trap 'rm -rf "$tmp"; git worktree prune' EXIT
@@ -49,15 +51,14 @@ dune build --profile release ./bin/main.exe
 mkdir -p "$tmp"
 cp _build/default/bin/main.exe "$tmp/working-tree"
 
-# Each round plays one opening twice, with colours swapped.
-# Engines sharing a core steal time from each other, so leave some free
+# Each round plays one opening twice, with colours swapped
 fastchess \
     -engine name=working-tree cmd="$tmp/working-tree" \
     -engine name="$opponent" cmd="$engine" "${options[@]}" \
     -each tc="$tc" \
     -rounds $((games / 2)) -repeat \
     -recover \
-    -concurrency $(($(nproc) / 2 - 1)) \
+    -concurrency "$concurrency" \
     -openings file="$book" format=pgn order=random \
     -pgnout file="$match.pgn" \
     -config outname="$tmp/config.json" |

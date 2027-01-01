@@ -1,5 +1,5 @@
 name: Match
-run-name: ${{ inputs.engine }} vs ${{ inputs.opponent }}
+run-name: ${{ inputs.engine }} vs ${{ inputs.opponent }} (${{ inputs.games }} games, ${{ inputs.tc }})
 
 on:
   workflow_dispatch:
@@ -29,12 +29,16 @@ jobs:
       OPPONENT: ${{ inputs.opponent }}
       GAMES: ${{ inputs.games }}
       TC: ${{ inputs.tc }}
+      MATCH_CONCURRENCY: 3 # of 4 vCPUs
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - run: git checkout "$ENGINE"
+      - name: Check out engine, but keep the latest scripts
+        run: |
+          git checkout "$ENGINE"
+          git checkout "$GITHUB_SHA" -- scripts
 
       - uses: actionhippie/swap-space@v1
         with:
@@ -53,9 +57,19 @@ jobs:
 
       - name: Play
         shell: bash
+        run: nix develop --command scripts/match -n "$GAMES" -t "$TC" "$OPPONENT" | tee match.log
+
+      - name: Summarize
         run: |
-          nix develop --command scripts/match -n "$GAMES" -t "$TC" "$OPPONENT" | tee match.log
-          tail -n 8 match.log | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
+          results=$(grep -A 4 '^Results of' match.log | tail -n 4)
+          {
+            echo "### ${results%%,*}"
+            git log -1 --format='- **Engine:** `%h` %s'
+            git log -1 --format='- **Opponent:** `%h` %s' "$OPPONENT" -- 2> /dev/null || echo "- **Opponent:** $OPPONENT"
+            echo '```'
+            echo "$results"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
         with:
