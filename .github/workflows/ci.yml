@@ -25,9 +25,16 @@ jobs:
       - uses: nix-community/cache-nix-action@v7
         with:
           primary-key: nix-${{ hashFiles('flake.*', 'nix/**', '*.opam') }}
+          restore-prefixes-first-match: nix-
 
       - name: Build and test
         run: |
           nix develop --command dune build
           nix develop --command dune runtest
           nix develop --command dune build --profile release
+          nix develop --command dune runtest --profile release
+
+      - name: Check formatting and generated files
+        run: |
+          nix develop --command dune build @fmt
+          git diff --exit-code
