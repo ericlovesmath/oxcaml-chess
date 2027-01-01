@@ -5,15 +5,12 @@ open Common
 (** The position beside its moves, then the moves by name *)
 let show ?(generate = Movegen.generate) fen =
   let position = Fen.to_position_exn fen in
-  let movelist = Movelist.create () in
-  generate position ~into:movelist;
-  let moves = list_of_movelist movelist in
+  let moves = generate_list position ~generate in
   Diagram.print_side_by_side
     (Board.to_string (Position.board position))
     (Diagram.moves ~color:(Position.to_move position) moves);
-  let names = (List.map [@kind bits64 value_or_null]) moves ~f:Move.san in
-  let sorted = String.concat ~sep:" " (List.sort names ~compare:String.compare) in
-  print_endline [%string "%{List.length names#Int} moves: %{sorted}"]
+  let names = List.sort (sans moves) ~compare:String.compare in
+  print_s [%sexp { count = (List.length names : int); moves = (names : string list) }]
 ;;
 
 let%expect_test "a knight in the corner and the king next to it" =
@@ -29,7 +26,7 @@ let%expect_test "a knight in the corner and the king next to it" =
       2 . . . . . . . .   2 . . * * * * . .
       1 N . . . K . . .   1 N . . * K * . .
         a b c d e f g h     a b c d e f g h
-    7 moves: Kd1 Kd2 Ke2 Kf1 Kf2 Nb3 Nc2
+    ((count 7) (moves (Kd1 Kd2 Ke2 Kf1 Kf2 Nb3 Nc2)))
     |}]
 ;;
 
@@ -46,7 +43,8 @@ let%expect_test "own pieces are not targets" =
       2 P P P P P P P P   2 P P P P P P P P
       1 R N B Q K B N R   1 . N . . . . N .
         a b c d e f g h     a b c d e f g h
-    20 moves: Na3 Nc3 Nf3 Nh3 a3 a4 b3 b4 c3 c4 d3 d4 e3 e4 f3 f4 g3 g4 h3 h4
+    ((count 20)
+     (moves (Na3 Nc3 Nf3 Nh3 a3 a4 b3 b4 c3 c4 d3 d4 e3 e4 f3 f4 g3 g4 h3 h4)))
     |}]
 ;;
 
@@ -63,7 +61,10 @@ let%expect_test "ray stopped by capture or own piece" =
       2 . . . P . . . .   2 * * * . * . . .
       1 K . . . . . . .   1 K * . . . * . .
         a b c d e f g h     a b c d e f g h
-    23 moves: Ka2 Kb1 Kb2 Qa3 Qa6 Qb1 Qb3 Qb5 Qc2 Qc3 Qc4 Qd4 Qe2 Qe3 Qe4 Qf1 Qf3 Qf5 Qg3 Qg6 Qh3 Qh7 Qxd5
+    ((count 23)
+     (moves
+      (Ka2 Kb1 Kb2 Qa3 Qa6 Qb1 Qb3 Qb5 Qc2 Qc3 Qc4 Qd4 Qe2 Qe3 Qe4 Qf1 Qf3 Qf5
+       Qg3 Qg6 Qh3 Qh7 Qxd5)))
     |}]
 ;;
 
@@ -80,7 +81,7 @@ let%expect_test "pawn pushes and captures" =
       2 . P . . . . . .   2 . P . * * * . .
       1 . . . . K . . .   1 . . . * K * . .
         a b c d e f g h     a b c d e f g h
-    10 moves: Kd1 Kd2 Ke2 Kf1 Kf2 a4 axb4 b3 c4 cxb4
+    ((count 10) (moves (Kd1 Kd2 Ke2 Kf1 Kf2 a4 axb4 b3 c4 cxb4)))
     |}]
 ;;
 
@@ -97,7 +98,7 @@ let%expect_test "blockers ahead of a pawn" =
       2 P P P P . . . .   2 P . P P * * . .
       1 . . . . K . . .   1 . . . * K * . .
         a b c d e f g h     a b c d e f g h
-    11 moves: Kd1 Ke2 Kf1 Kf2 a3 a4 axb3 c3 cxb3 d3 d4
+    ((count 11) (moves (Kd1 Ke2 Kf1 Kf2 a3 a4 axb3 c3 cxb3 d3 d4)))
     |}]
 ;;
 
@@ -114,7 +115,7 @@ let%expect_test "en passant" =
       2 . . . . . . . .   2 . . . * * * . .
       1 . . . . K . . .   1 . . . * K * . .
         a b c d e f g h     a b c d e f g h
-    7 moves: Kd1 Kd2 Ke2 Kf1 Kf2 d6 dxc6
+    ((count 7) (moves (Kd1 Kd2 Ke2 Kf1 Kf2 d6 dxc6)))
     |}]
 ;;
 
@@ -131,7 +132,10 @@ let%expect_test "promotions, by pushing and by capturing" =
       2 . . . . . . . .   2 . . . * * * . .
       1 . . . . K . . .   1 . . . * K * . .
         a b c d e f g h     a b c d e f g h
-    17 moves: Kd1 Kd2 Ke2 Kf1 Kf2 c8=B c8=N c8=Q c8=R cxb8=B cxb8=N cxb8=Q cxb8=R cxd8=B cxd8=N cxd8=Q cxd8=R
+    ((count 17)
+     (moves
+      (Kd1 Kd2 Ke2 Kf1 Kf2 c8=B c8=N c8=Q c8=R cxb8=B cxb8=N cxb8=Q cxb8=R cxd8=B
+       cxd8=N cxd8=Q cxd8=R)))
     |}]
 ;;
 
@@ -148,7 +152,10 @@ let%expect_test "a blocked promotion push still leaves the captures" =
       2 . . . . . . . .   2 . . . * * * . .
       1 . . . . K . . .   1 . . . * K * . .
         a b c d e f g h     a b c d e f g h
-    13 moves: Kd1 Kd2 Ke2 Kf1 Kf2 cxb8=B cxb8=N cxb8=Q cxb8=R cxd8=B cxd8=N cxd8=Q cxd8=R
+    ((count 13)
+     (moves
+      (Kd1 Kd2 Ke2 Kf1 Kf2 cxb8=B cxb8=N cxb8=Q cxb8=R cxd8=B cxd8=N cxd8=Q
+       cxd8=R)))
     |}]
 ;;
 
@@ -165,7 +172,7 @@ let%expect_test "black promotion" =
       2 . . p . . . . .   2 . . p . . . . .
       1 . . . . K . . .   1 . . * . . . . .
         a b c d e f g h     a b c d e f g h
-    9 moves: Kd7 Kd8 Ke7 Kf7 Kf8 c1=B c1=N c1=Q c1=R
+    ((count 9) (moves (Kd7 Kd8 Ke7 Kf7 Kf8 c1=B c1=N c1=Q c1=R)))
     |}]
 ;;
 
@@ -182,7 +189,10 @@ let%expect_test "castling when the back rank is clear" =
       2 . . . . . . . .   2 * . . * * * . *
       1 R . . . K . . R   1 R * * * K * * R
         a b c d e f g h     a b c d e f g h
-    26 moves: Kd1 Kd2 Ke2 Kf1 Kf2 O-O O-O-O Ra2 Ra3 Ra4 Ra5 Ra6 Ra7 Rb1 Rc1 Rd1 Rf1 Rg1 Rh2 Rh3 Rh4 Rh5 Rh6 Rh7 Rxa8 Rxh8
+    ((count 26)
+     (moves
+      (Kd1 Kd2 Ke2 Kf1 Kf2 O-O O-O-O Ra2 Ra3 Ra4 Ra5 Ra6 Ra7 Rb1 Rc1 Rd1 Rf1 Rg1
+       Rh2 Rh3 Rh4 Rh5 Rh6 Rh7 Rxa8 Rxh8)))
     |}]
 ;;
 
@@ -200,7 +210,11 @@ let%expect_test "castling blocked by a piece and check" =
       2 . . . . . . . .   2 * . * * * * . *
       1 R . . Q K . . R   1 R * * Q K * * R
         a b c d e f g h     a b c d e f g h
-    39 moves: Kd2 Ke2 Kf1 Kf2 O-O Qa4 Qb1 Qb3 Qc1 Qc2 Qd2 Qd3 Qd4 Qd5 Qd6 Qd7 Qd8 Qe2 Qf3 Qg4 Qh5 Ra2 Ra3 Ra4 Ra5 Ra6 Ra7 Rb1 Rc1 Rf1 Rg1 Rh2 Rh3 Rh4 Rh5 Rh6 Rh7 Rxa8 Rxh8
+    ((count 39)
+     (moves
+      (Kd2 Ke2 Kf1 Kf2 O-O Qa4 Qb1 Qb3 Qc1 Qc2 Qd2 Qd3 Qd4 Qd5 Qd6 Qd7 Qd8 Qe2
+       Qf3 Qg4 Qh5 Ra2 Ra3 Ra4 Ra5 Ra6 Ra7 Rb1 Rc1 Rf1 Rg1 Rh2 Rh3 Rh4 Rh5 Rh6
+       Rh7 Rxa8 Rxh8)))
       8 r . . . k . . r   8 * . . . . . . *
       7 . . . . . . . .   7 * . . . . . . *
       6 . . . . . . . .   6 * . . . . . . *
@@ -210,7 +224,10 @@ let%expect_test "castling blocked by a piece and check" =
       2 . . . . r . . .   2 * . . * * * . *
       1 R . . . K . . R   1 R * * * K * * R
         a b c d e f g h     a b c d e f g h
-    24 moves: Kd1 Kd2 Kf1 Kf2 Kxe2 Ra2 Ra3 Ra4 Ra5 Ra6 Ra7 Rb1 Rc1 Rd1 Rf1 Rg1 Rh2 Rh3 Rh4 Rh5 Rh6 Rh7 Rxa8 Rxh8
+    ((count 24)
+     (moves
+      (Kd1 Kd2 Kf1 Kf2 Kxe2 Ra2 Ra3 Ra4 Ra5 Ra6 Ra7 Rb1 Rc1 Rd1 Rf1 Rg1 Rh2 Rh3
+       Rh4 Rh5 Rh6 Rh7 Rxa8 Rxh8)))
     |}]
 ;;
 
@@ -228,7 +245,10 @@ let%expect_test "rook crossing attacked square" =
       2 . . . . . r . .   2 * . . * * * . *
       1 R . . . K . . R   1 R * * * K * * R
         a b c d e f g h     a b c d e f g h
-    25 moves: Kd1 Kd2 Ke2 Kf1 Kxf2 O-O-O Ra2 Ra3 Ra4 Ra5 Ra6 Ra7 Rb1 Rc1 Rd1 Rf1 Rg1 Rh2 Rh3 Rh4 Rh5 Rh6 Rh7 Rxa8 Rxh8
+    ((count 25)
+     (moves
+      (Kd1 Kd2 Ke2 Kf1 Kxf2 O-O-O Ra2 Ra3 Ra4 Ra5 Ra6 Ra7 Rb1 Rc1 Rd1 Rf1 Rg1 Rh2
+       Rh3 Rh4 Rh5 Rh6 Rh7 Rxa8 Rxh8)))
       8 r . . . k . . r   8 * . . . . . . *
       7 . . . . . . . .   7 * . . . . . . *
       6 . . . . . . . .   6 * . . . . . . *
@@ -238,7 +258,10 @@ let%expect_test "rook crossing attacked square" =
       2 . r . . . . . .   2 * . . * * * . *
       1 R . . . K . . R   1 R * * * K * * R
         a b c d e f g h     a b c d e f g h
-    26 moves: Kd1 Kd2 Ke2 Kf1 Kf2 O-O O-O-O Ra2 Ra3 Ra4 Ra5 Ra6 Ra7 Rb1 Rc1 Rd1 Rf1 Rg1 Rh2 Rh3 Rh4 Rh5 Rh6 Rh7 Rxa8 Rxh8
+    ((count 26)
+     (moves
+      (Kd1 Kd2 Ke2 Kf1 Kf2 O-O O-O-O Ra2 Ra3 Ra4 Ra5 Ra6 Ra7 Rb1 Rc1 Rd1 Rf1 Rg1
+       Rh2 Rh3 Rh4 Rh5 Rh6 Rh7 Rxa8 Rxh8)))
     |}]
 ;;
 
@@ -255,7 +278,10 @@ let%expect_test "position with given up castling rights" =
       2 . . . . . . . .   2 * . . * * * . *
       1 R . . . K . . R   1 R * * * K * * R
         a b c d e f g h     a b c d e f g h
-    24 moves: Kd1 Kd2 Ke2 Kf1 Kf2 Ra2 Ra3 Ra4 Ra5 Ra6 Ra7 Rb1 Rc1 Rd1 Rf1 Rg1 Rh2 Rh3 Rh4 Rh5 Rh6 Rh7 Rxa8 Rxh8
+    ((count 24)
+     (moves
+      (Kd1 Kd2 Ke2 Kf1 Kf2 Ra2 Ra3 Ra4 Ra5 Ra6 Ra7 Rb1 Rc1 Rd1 Rf1 Rg1 Rh2 Rh3
+       Rh4 Rh5 Rh6 Rh7 Rxa8 Rxh8)))
     |}]
 ;;
 
@@ -275,7 +301,7 @@ let%expect_test "noisy moves are the captures and promotions" =
       2 . . . . . . . .   2 . . . . . . . .
       1 R . . . K . . .   1 R . . . . . . .
         a b c d e f g h     a b c d e f g h
-    6 moves: Rxa5 exd6 g8=B g8=N g8=Q g8=R
+    ((count 6) (moves (Rxa5 exd6 g8=B g8=N g8=Q g8=R)))
     |}]
 ;;
 
@@ -292,6 +318,6 @@ let%expect_test "quiet moves are all the others" =
       2 . . . . . . . .   2 * . . * * * . .
       1 R . . . K . . .   1 R * * * K * . .
         a b c d e f g h     a b c d e f g h
-    13 moves: Kd1 Kd2 Ke2 Kf1 Kf2 O-O-O Ra2 Ra3 Ra4 Rb1 Rc1 Rd1 e6
+    ((count 13) (moves (Kd1 Kd2 Ke2 Kf1 Kf2 O-O-O Ra2 Ra3 Ra4 Rb1 Rc1 Rd1 e6)))
     |}]
 ;;

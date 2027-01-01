@@ -1,5 +1,7 @@
 (** Reusable array of pseudolegal moves *)
 
+(* TODO: Once [Slice.t] supports [bits64 & bits64] use it as the interface *)
+
 open Ox
 open Unboxed_datatypes
 open Chess_primitives
@@ -34,5 +36,10 @@ val find
 
 val exists : t @ local read -> f:(Move.t -> bool) @ local -> bool
 
-(** Stable sort in place, with highest [score] first *)
-val sort : t @ local -> score:(Move.t -> i64) @ local -> unit
+(** Moves score 0 until set. Raises if out of bounds *)
+val set_score : t @ local -> i64 -> score:i64 -> unit
+[@@zero_alloc strict]
+
+(** Stable sort in place, with highest score first *)
+val sort : t @ local -> unit
+[@@zero_alloc strict]

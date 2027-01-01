@@ -23,7 +23,7 @@ let count counts move =
 ;;
 
 (* Raises instead of printing, so that a broken rule does not look like new output *)
-let check position move after =
+let check_move position move after =
   let require condition rule =
     if not condition
     then failwith [%string "%{rule}: %{move#Move} in %{Fen.of_position position}"]
@@ -52,12 +52,52 @@ let check position move after =
       "a move is rejected without exposing the king"
 ;;
 
+(** Every move that [picker] hands out, in order *)
+let list_of_picker (picker @ local) =
+  let rec go () : (Move.t List.t[@kind bits64]) =
+    match Move_picker.next picker with
+    | T #(None, _) -> []
+    | T #(Some, move) -> move :: go ()
+  in
+  go () [@nontail]
+;;
+
+let check_generation position =
+  let names moves ~keep = sans ((List.filter [@kind bits64]) moves ~f:keep) in
+  let check name moves expected =
+    let moves = String.concat ~sep:" " (sans moves) in
+    let expected = String.concat ~sep:" " expected in
+    if String.( <> ) moves expected
+    then
+      failwith
+        [%string "%{name} in %{Fen.of_position position}: %{moves}, expected %{expected}"]
+  in
+  let all = generate_list position in
+  let noisy = generate_list position ~generate:Movegen.generate_noisy in
+  let quiets = generate_list position ~generate:Movegen.generate_quiets in
+  check "generate_noisy" noisy (names all ~keep:is_noisy);
+  check "generate_quiets" quiets (names all ~keep:(fun move -> not (is_noisy move)));
+  let best_first =
+    generate_list position ~generate:(fun position ~into ->
+      Movegen.generate_noisy position ~into;
+      Move_order.sort into)
+  in
+  let legal = names ~keep:(Position.is_legal position) in
+  check
+    "Move_picker.noisy"
+    (list_of_picker (Move_picker.noisy position))
+    (legal best_first);
+  check
+    "Move_picker.all"
+    (list_of_picker (Move_picker.all position))
+    (legal best_first @ legal quiets)
+;;
+
 let rec walk position ~depth counts =
-  let moves = Movelist.create () in
-  Movegen.generate position ~into:moves;
-  Movelist.iter moves ~f:(fun move ->
+  check_generation position;
+  (List.iter [@kind bits64]) (generate_list position) ~f:(fun move ->
     let after = Position.make_move position move in
-    check position move after;
+    check_move position move after;
     if Position.is_legal position move
     then (
       count counts move;
@@ -81,7 +121,9 @@ let%expect_test "rules that hold for every move" =
     ; "promotions", promotions
     ; "tricky", tricky
     ; "midgame", midgame
+    ; "castling", castling
     ; "en passant", en_passant
+    ; "pinned", pinned
     ]
   |> List.map ~f:row
   |> Expectable.print;
@@ -96,7 +138,9 @@ let%expect_test "rules that hold for every move" =
     │ promotions │  270  │ 42      │ 0          │  6      │ 48         │
     │ tricky     │ 1530  │ 66      │ 0          │  1      │  4         │
     │ midgame    │ 2125  │ 45      │ 0          │  0      │  0         │
+    │ castling   │  594  │ 37      │ 0          │ 44      │  0         │
     │ en passant │  838  │ 25      │ 1          │  0      │  0         │
+    │ pinned     │  175  │ 29      │ 0          │  0      │  4         │
     └────────────┴───────┴─────────┴────────────┴─────────┴────────────┘
     |}]
 ;;

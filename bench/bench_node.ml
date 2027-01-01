@@ -43,7 +43,7 @@ let tests =
   let generate () = Movegen.generate kiwipete ~into:scratch in
   let noisy_and_sort () =
     Movegen.generate_noisy kiwipete ~into:scratch;
-    Movelist.sort scratch ~score:Move_order.score
+    Move_order.sort scratch
   in
   let quiets () = Movegen.generate_quiets kiwipete ~into:scratch in
   [ test "generate" generate

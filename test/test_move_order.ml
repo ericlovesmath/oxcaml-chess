@@ -16,7 +16,7 @@ let%expect_test "captures and promotions first, ties in the order generated" =
     ; Move.promote ~to_kind:Queen ~captured:Null ~from:(sq "a7") ~to_:(sq "a8")
     ; Move.castle ~color:White ~side:Kingside
     ];
-  Movelist.sort moves ~score:Move_order.score;
+  Move_order.sort moves;
   list_of_movelist moves
   |> (List.map [@kind bits64 value_or_null]) ~f:(fun move ->
     [%sexp { move = (Move.san move : string); score = (Move_order.score move : I64.t) }])

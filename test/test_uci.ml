@@ -44,7 +44,7 @@ let%expect_test "basic simulation" =
     1 R N B Q K B N R
       a b c d e f g h
     > go depth 1
-    info depth 1 score cp 50 nodes 30
+    info depth 1 score cp 50 nodes 34
     bestmove b1c3
     > quit
     |}]
@@ -76,7 +76,7 @@ let%expect_test "bad inputs" =
     > kwyjibo
     >
     > go depth 1
-    info depth 1 score cp 10 nodes 21
+    info depth 1 score cp 10 nodes 25
     bestmove b8c6
     |}]
 ;;

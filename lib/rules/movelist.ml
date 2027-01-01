@@ -8,7 +8,6 @@ open I64.O
     so we just leave a reasonable margin of 256, as is standard *)
 let capacity = 256
 
-(** [push] only writes [move], [sort] writes [score] before reading it *)
 type entry =
   #{ score : i64
    ; move : Move.t
@@ -29,7 +28,7 @@ let%template create () =
 let[@inline] clear (t @ local) = t.length <- #0L
 
 let[@inline] push (t @ local) move =
-  [%addr t.entries.(t.length).#move := move] [@mode local];
+  [%addr t.entries.(t.length) := #{ score = #0L; move }] [@mode local];
   t.length <- t.length + #1L
 ;;
 
@@ -59,12 +58,17 @@ let find (t @ local read) ~(f @ local) =
 
 let exists (t @ local read) ~(f @ local) = (Option_u.is_some [@kind bits64]) (find t ~f)
 
+let[@inline] set_score (t @ local) i ~score =
+  if i < #0L || i >= t.length
+  then invalid_arg "Movelist.set_score: past the generated moves";
+  [%addr t.entries.(i).#score := score] [@mode local]
+;;
+
 (** Insertion sort, descending *)
-let[@inline] sort (t @ local) ~(score @ local) =
+let sort (t @ local) =
   let entries = t.entries in
   for%loop.I64 i = #0L to (t.length [@for.exclusive]) do
-    let move = [%addr !(entries.(i).#move)] [@mode local] in
-    let entry = #{ score = score move; move } in
+    let entry = [%addr !(entries.(i))] [@mode local] in
     let mutable j = i in
     while j > #0L && ([%addr !(entries.(j - #1L).#score)] [@mode local]) < entry.#score do
       [%addr entries.(j) := !(entries.(j - #1L))] [@mode local];

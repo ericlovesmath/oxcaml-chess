@@ -28,6 +28,7 @@ let%expect_test "out of bounds raises" =
   attempt "push when full" push;
   Movelist.clear t;
   attempt "get after clear" (get 0);
+  attempt "set_score after clear" (fun () -> Movelist.set_score t #0L ~score:#1L);
   attempt "refill" fill;
   attempt "get before the start" (get (-1));
   [%expect
@@ -35,6 +36,7 @@ let%expect_test "out of bounds raises" =
     push until full: accepted
     push when full: out of bounds
     get after clear: Movelist.get: past the generated moves
+    set_score after clear: Movelist.set_score: past the generated moves
     refill: accepted
     get before the start: Movelist.get: past the generated moves
     |}]

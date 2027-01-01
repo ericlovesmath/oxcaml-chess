@@ -2,4 +2,4 @@
  (name chess_engine)
  (libraries chess_primitives chess_rules core ox unboxed_datatypes)
  (preprocess
-  (pps ppx_jane ppx_ox)))
+  (pps ppx_jane ppx_for_loop ppx_ox)))

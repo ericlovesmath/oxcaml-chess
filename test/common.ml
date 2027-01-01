@@ -18,6 +18,9 @@ module Fens = struct
   (* Written for one kind of move *)
   let castling = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"
   let en_passant = "rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 3"
+
+  (* The bishop is pinned, so it has a capture that is generated but not legal *)
+  let pinned = "4r1k1/P7/8/3p4/2P1B3/8/8/4K3 w - - 0 1"
 end
 
 let sq = Square.of_string_exn
@@ -41,6 +44,16 @@ let list_of_movelist moves =
   (List.init [@kind bits64])
     (I64.to_int_trunc (Movelist.length moves))
     ~f:(fun i -> Movelist.get moves (I64.of_int i))
+;;
+
+let sans = (List.map [@kind bits64 value_or_null]) ~f:Move.san
+let is_noisy move = Move.is_capture move || Or_null.is_this (Move.promotion move)
+
+(** Every move that [generate] gives *)
+let generate_list ?(generate = Movegen.generate) position =
+  let moves = Movelist.create () in
+  generate position ~into:moves;
+  list_of_movelist moves
 ;;
 
 (** Why a FEN is rejected, or ["Accepted"] *)

@@ -1,5 +1,6 @@
 open Ox
 open Chess_primitives
+open Chess_rules
 open I64.O
 
 let aggressor_value (piece : Piece.Kind.t) =
@@ -24,4 +25,11 @@ let score move =
     | This kind -> Piece.Kind.value kind - Piece.Kind.value Pawn
   in
   capture + promotion
+;;
+
+let sort (moves @ local) =
+  for%loop.I64 i = #0L to (Movelist.length moves [@for.exclusive]) do
+    Movelist.set_score moves i ~score:(score (Movelist.get moves i))
+  done;
+  Movelist.sort moves
 ;;
