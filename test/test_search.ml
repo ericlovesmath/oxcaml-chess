@@ -105,9 +105,9 @@ let%expect_test "deepening plays the last depth that finished" =
     ┌───────────────┬───────┬──────┬───────┬───────┬────────────────┐
     │ stop_at_check │ depth │ move │ score │ nodes │ same_as_search │
     ├───────────────┼───────┼──────┼───────┼───────┼────────────────┤
-    │       1       │ 1     │ Bxa6 │ 90    │  4965 │ true           │
-    │   10000       │ 2     │ Bxa6 │ 90    │  5066 │ true           │
-    │ 1000000       │ 4     │ Bxa6 │ 65    │ 71973 │ true           │
+    │       1       │ 1     │ Bxa6 │ 90    │   674 │ true           │
+    │   10000       │ 3     │ Bxa6 │ 70    │  5414 │ true           │
+    │ 1000000       │ 4     │ Bxa6 │ 70    │ 21165 │ true           │
     └───────────────┴───────┴──────┴───────┴───────┴────────────────┘
     |}]
 ;;
@@ -134,7 +134,7 @@ let rec plain_score position ~depth ~ply =
 ;;
 
 (* Few captures, as they explode without pruning *)
-let%expect_test "pruning does not change the score" =
+let%expect_test "pruning only changes the score by missing checks" =
   let row (case, fen, depth) =
     let position = Fen.to_position_exn fen in
     [%sexp
@@ -148,7 +148,7 @@ let%expect_test "pruning does not change the score" =
   ; "endgame", Fens.endgame, 3
   ; "castling", Fens.castling, 3
   ; "en passant and promotions", "4k3/P5p1/8/3pP3/8/8/p5P1/4K3 w - d6 0 1", 2
-  ; "pinned", Fens.pinned, 2
+  ; "missed fork", Fens.pinned, 2
   ; "mate in 2", "7k/8/8/8/8/8/R7/1R4K1 w - - 0 1", 3
   ]
   |> List.map ~f:row
@@ -162,7 +162,7 @@ let%expect_test "pruning does not change the score" =
     │ endgame                   │ 3     │   110 │   110 │
     │ castling                  │ 3     │  1000 │  1000 │
     │ en passant and promotions │ 2     │   895 │   895 │
-    │ pinned                    │ 2     │   390 │   390 │
+    │ missed fork               │ 2     │   -65 │   390 │
     │ mate in 2                 │ 3     │ 99997 │ 99997 │
     └───────────────────────────┴───────┴───────┴───────┘
     |}]

@@ -53,6 +53,10 @@ let[@inline] child_of node move ~alpha =
    }
 ;;
 
+let[@inline] leaf ~score =
+  #{ score; move = (Option_u.none [@kind bits64]) (); nodes = #1L }
+;;
+
 (** Folds a searched [child] into [best] *)
 let improve best move ~child =
   let nodes = best.#nodes + child.#nodes in
@@ -62,13 +66,19 @@ let improve best move ~child =
   else #{ best with nodes }
 ;;
 
+let[@inline] stands_pat node = Eval.score node.#eval >= node.#beta
+
+(** Makes [move] and searches the [child] node it leads to *)
+let rec play (position @ local) move ~(should_stop @ local) child =
+  let after = (Position.make_move [@alloc stack]) position move in
+  if is_draw after then leaf ~score:#0L else negamax after ~should_stop child [@nontail]
+
 (** Negamax with alpha-beta pruning, returns the best score and the move *)
-let rec negamax (position @ local) ~(should_stop @ local) node =
+and negamax (position @ local) ~(should_stop @ local) node =
   (* Past the horizon only captures and promotions are searched *)
   let can_decline = node.#depth <= #0L && not (Position.in_check position) in
-  let score = if can_decline then Eval.score node.#eval else -inf in
-  let init = #{ score; move = (Option_u.none [@kind bits64]) (); nodes = #1L } in
-  if score >= node.#beta
+  let init = leaf ~score:(if can_decline then Eval.score node.#eval else -inf) in
+  if init.#score >= node.#beta
   then init
   else (
     if should_stop () then raise_notrace Stopped;
@@ -82,14 +92,11 @@ let rec negamax (position @ local) ~(should_stop @ local) node =
         match Move_picker.next moves with
         | T #(None, _) -> best
         | T #(Some, move) ->
-          let after = (Position.make_move [@alloc stack]) position move in
-          let alpha = I64.max node.#alpha best.#score in
-          let child =
-            if is_draw after
-            then #{ score = #0L; move = (Option_u.none [@kind bits64]) (); nodes = #1L }
-            else negamax after ~should_stop (child_of node move ~alpha)
-          in
-          go (improve best move ~child))
+          let child = child_of node move ~alpha:(I64.max node.#alpha best.#score) in
+          (* Delta pruning *)
+          if can_decline && stands_pat child
+          then go best
+          else go (improve best move ~child:(play position move ~should_stop child)))
     in
     let best = go init in
     (* Nothing beat [-inf], so nothing was legal *)
