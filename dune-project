@@ -30,4 +30,5 @@
   expectable
   expect_test_helpers_core
   core_unix
+  time_now
   core_bench))

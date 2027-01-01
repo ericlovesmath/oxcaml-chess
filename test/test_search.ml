@@ -37,42 +37,30 @@ let%expect_test "mates, stalemate and winning a queen" =
 
 let%expect_test "deepening plays the last depth that finished" =
   let position = Fen.to_position_exn Fens.kiwipete in
-  let stop_at_check n =
+  let row stop_at_check =
     let checks = ref 0 in
-    Search.iterative_deepening position ~max_depth:#4L ~should_stop:(fun () ->
-      incr checks;
-      !checks = n)
-  in
-  let never_stop () =
-    Search.iterative_deepening position ~max_depth:#4L ~should_stop:(fun () -> false)
-  in
-  let row search #{ Search.score; move; nodes } =
+    let #(#{ Search.score; move; nodes }, ~depth) =
+      Search.iterative_deepening position ~max_depth:#4L ~should_stop:(fun () ->
+        incr checks;
+        !checks = stop_at_check)
+    in
     [%sexp
-      { search : string
+      { stop_at_check : int
+      ; depth : I64.t
       ; move = (san_or_none move : string)
       ; score : I64.t
       ; nodes : I64.t
       }]
   in
-  [ row "depth 1" (Search.search position ~depth:#1L)
-  ; row "stopped at check 1" (stop_at_check 1)
-  ; row "depth 3" (Search.search position ~depth:#3L)
-  ; row "stopped at check 500" (stop_at_check 500)
-  ; row "depth 4" (Search.search position ~depth:#4L)
-  ; row "never stopped" (never_stop ())
-  ]
-  |> Expectable.print;
+  [ row 1; row 500; row 1_000_000 ] |> Expectable.print;
   [%expect
     {|
-    ┌──────────────────────┬──────┬───────┬───────┐
-    │ search               │ move │ score │ nodes │
-    ├──────────────────────┼──────┼───────┼───────┤
-    │ depth 1              │ Bxa6 │ 415   │   49  │
-    │ stopped at check 1   │ Bxa6 │ 415   │   49  │
-    │ depth 3              │ Bxa6 │ 400   │ 2263  │
-    │ stopped at check 500 │ Bxa6 │ 400   │ 2263  │
-    │ depth 4              │ Bxa6 │  70   │ 6191  │
-    │ never stopped        │ Bxa6 │  70   │ 6191  │
-    └──────────────────────┴──────┴───────┴───────┘
+    ┌───────────────┬───────┬──────┬───────┬───────┐
+    │ stop_at_check │ depth │ move │ score │ nodes │
+    ├───────────────┼───────┼──────┼───────┼───────┤
+    │       1       │ 1     │ Bxa6 │ 415   │   49  │
+    │     500       │ 3     │ Bxa6 │ 400   │ 2263  │
+    │ 1000000       │ 4     │ Bxa6 │  70   │ 6191  │
+    └───────────────┴───────┴──────┴───────┴───────┘
     |}]
 ;;

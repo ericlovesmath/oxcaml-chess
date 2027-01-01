@@ -1,5 +1,12 @@
 (library
  (name chess_protocols)
- (libraries chess_primitives chess_rules core ox unboxed_datatypes)
+ (libraries
+  chess_engine
+  chess_primitives
+  chess_rules
+  core
+  ox
+  time_now
+  unboxed_datatypes)
  (preprocess
   (pps ppx_jane)))

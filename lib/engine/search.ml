@@ -119,14 +119,14 @@ let search (position @ local) ~depth =
 ;;
 
 let iterative_deepening (position @ local) ~max_depth ~(should_stop @ local) =
-  let rec go_deeper (best : result) ~depth =
+  let rec go_deeper (result : result) ~depth =
     if depth >= max_depth
-    then best
+    then #(result, ~depth)
     else (
-      let depth = depth + #1L in
-      match search_or_stop position ~depth ~should_stop with
-      | deeper -> go_deeper deeper ~depth
-      | exception Stopped -> best)
+      let next = depth + #1L in
+      match search_or_stop position ~depth:next ~should_stop with
+      | deeper -> go_deeper deeper ~depth:next
+      | exception Stopped -> #(result, ~depth))
   in
   let first = search position ~depth:#1L in
   go_deeper first ~depth:#1L [@nontail]

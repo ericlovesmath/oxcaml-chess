@@ -14,9 +14,10 @@ type result =
 val search : Position.t @ local -> depth:i64 -> result
 
 (** Searches up to [max_depth], and returns the last one that finished before
-    [should_stop] said so. [should_stop] is called at every leaf at every depth. *)
+    [should_stop] said so, with its depth. Depth 1 always finishes, so that there is a
+    move to play. After that, [should_stop] is called at every node except the leaves. *)
 val iterative_deepening
   :  Position.t @ local
   -> max_depth:i64
   -> should_stop:(unit -> bool) @ local
-  -> result
+  -> #(result * depth:i64)

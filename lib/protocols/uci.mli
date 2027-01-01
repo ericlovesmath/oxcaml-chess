@@ -1,20 +1,22 @@
 (** The Universal Chess Interface *)
 
+open Core
 open Ox
-open Unboxed_datatypes
-open Chess_primitives
 open Chess_rules
+open Chess_engine
 
-(** Search result *)
-type report =
-  #{ score : i64 (** Centipawns, positive for the side to move *)
-   ; move : (Move.t Option_u.t[@kind bits64]) (** [None] on checkmate or stalemate *)
-   ; nodes : i64 (** Positions visited (including leaves) *)
-   }
+type command =
+  | Position of Position.t
+  | Go of
+      { max_depth : i64
+      ; time : Time_ns.Span.t or_null
+      }
+  | Reply of string
+  | Quit
+  | Ignore
 
-(** UCI Engine *)
-val run
-  :  read_line:(unit -> string option)
-  -> write_line:(string -> unit)
-  -> choose:(Position.t @ local -> depth:i64 -> report)
-  -> unit
+(** Takes current [position] *)
+val parse : string -> position:Position.t -> command
+
+(** The [info] and [bestmove] lines that answer a [go] *)
+val go_reply : Search.result -> depth:i64 -> string
