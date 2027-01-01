@@ -228,3 +228,24 @@ let%expect_test "thinking time" =
   show white "go movetime 100 wtime 60000";
   [%expect {| (100ms) |}]
 ;;
+
+(* Kb1 repeats in the first game, Ka8 in the second *)
+let%expect_test "repetition is avoided when winning and sought when losing" =
+  simulate
+    [ "position fen k7/8/8/8/8/8/3Q4/1K6 b - - 0 1 moves a8b8 b1a1 b8a8"
+    ; "go depth 1"
+    ; "position fen k7/8/8/8/8/8/3Q4/K7 w - - 0 1 moves d2d3 a8b8 d3d2"
+    ; "go depth 1"
+    ];
+  [%expect
+    {|
+    > position fen k7/8/8/8/8/8/3Q4/1K6 b - - 0 1 moves a8b8 b1a1 b8a8
+    > go depth 1
+    info depth 1 score cp 905 nodes 32
+    bestmove d2c2
+    > position fen k7/8/8/8/8/8/3Q4/K7 w - - 0 1 moves d2d3 a8b8 d3d2
+    > go depth 1
+    info depth 1 score cp 0 nodes 6
+    bestmove b8a8
+    |}]
+;;

@@ -16,13 +16,9 @@ type command =
   | Ignore
 
 let apply_move position token =
-  let illegal = Error [%string "illegal move %{token}"] in
   match Movegen.find position token with
-  | T #(None, _) -> illegal
-  | T #(Some, move) ->
-    if Position.is_legal position move
-    then Ok (Position.make_move position move)
-    else illegal
+  | T #(None, _) -> Error [%string "illegal move %{token}"]
+  | T #(Some, move) -> Ok (Position.make_move position move)
 ;;
 
 let parse_position tokens =

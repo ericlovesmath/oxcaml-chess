@@ -34,8 +34,6 @@ val find
   -> f:(Move.t -> bool) @ local
   -> (Move.t Option_u.t[@kind bits64])
 
-val exists : t @ local read -> f:(Move.t -> bool) @ local -> bool
-
 (** Moves score 0 until set. Raises if out of bounds *)
 val set_score : t @ local -> i64 -> score:i64 -> unit
 [@@zero_alloc strict]

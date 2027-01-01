@@ -8,7 +8,7 @@ module Side = struct
   [@@deriving enumerate, equal]
 end
 
-type t = Bitboard.t
+type t = Bitboard.t [@@deriving equal ~zero_alloc:strict]
 
 let[@inline] home_rank : Piece.Color.t -> int = function
   | White -> 0

@@ -63,6 +63,16 @@ let[@inline] piece_board t (piece : Piece.t) =
 
 let[@inline] occupancy t = t.#occupancy
 
+let equal a b =
+  B.equal a.#white b.#white
+  && B.equal a.#pawns b.#pawns
+  && B.equal a.#knights b.#knights
+  && B.equal a.#bishops b.#bishops
+  && B.equal a.#rooks b.#rooks
+  && B.equal a.#queens b.#queens
+  && B.equal a.#kings b.#kings
+;;
+
 let[@inline] kind_at t square : Piece.Kind.t or_null =
   if not (B.mem t.#occupancy square)
   then Null

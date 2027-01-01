@@ -9,7 +9,7 @@ module Side : sig
   [@@deriving enumerate, equal]
 end
 
-type t : bits64 mod everything
+type t : bits64 mod everything [@@deriving equal ~zero_alloc:strict]
 
 (** The rank that a color's king and rooks start on *)
 val home_rank : Piece.Color.t -> int

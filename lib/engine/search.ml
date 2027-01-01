@@ -24,6 +24,17 @@ let terminal (position @ local) ~ply =
   if Position.in_check position then -mate ply else #0L
 ;;
 
+let is_checkmate (position @ local) =
+  Position.in_check position
+  && ((Option_u.is_none [@kind bits64])
+        (Move_picker.next (Move_picker.all position)) [@nontail])
+;;
+
+let is_draw (position @ local) =
+  Position.is_repetition position
+  || (Position.halfmove_clock position >= #100L && not (is_checkmate position))
+;;
+
 type node =
   #{ depth : i64
    ; ply : i64
@@ -73,7 +84,11 @@ let rec negamax (position @ local) ~(should_stop @ local) node =
         | T #(Some, move) ->
           let after = (Position.make_move [@alloc stack]) position move in
           let alpha = I64.max node.#alpha best.#score in
-          let child = negamax after ~should_stop (child_of node move ~alpha) in
+          let child =
+            if is_draw after
+            then #{ score = #0L; move = (Option_u.none [@kind bits64]) (); nodes = #1L }
+            else negamax after ~should_stop (child_of node move ~alpha)
+          in
           go (improve best move ~child))
     in
     let best = go init in

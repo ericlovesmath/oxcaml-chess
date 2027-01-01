@@ -1,4 +1,5 @@
 open Core
+open Unboxed_datatypes
 open Oxcaml_chess
 open Common
 
@@ -34,7 +35,8 @@ let init ~depth =
 let has_legal_move (position @ local) ~movelists =
   let moves = Iarray.get movelists 0 in
   Movegen.generate position ~into:moves;
-  Movelist.exists moves ~f:(Position.is_legal position) [@nontail]
+  (Option_u.is_some [@kind bits64])
+    (Movelist.find moves ~f:(Position.is_legal position)) [@nontail]
 ;;
 
 let record counts move (after @ local) ~movelists =

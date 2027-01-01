@@ -1,4 +1,5 @@
 open Core
+open Ox
 open Unboxed_datatypes
 open Chess_primitives
 
@@ -58,8 +59,8 @@ let of_position pos =
   let halfmove = Position.halfmove_clock pos in
   let fullmove = Position.fullmove_number pos in
   [%string
-    "%{placement} %{side#Piece.Color} %{castling#Castling} %{en_passant} %{halfmove#Int} \
-     %{fullmove#Int}"]
+    "%{placement} %{side#Piece.Color} %{castling#Castling} %{en_passant} %{halfmove#I64} \
+     %{fullmove#I64}"]
 ;;
 
 let fail_field name s = fail [%string {|bad %{name} "%{String.escaped s}"|}]
@@ -69,6 +70,8 @@ let parse_field name of_string s =
   | Some value -> value
   | None -> fail_field name s
 ;;
+
+let parse_i64 name s = I64.of_int (parse_field name Int.of_string_opt s)
 
 let en_passant_of_string = function
   | "-" -> (Option_u.none [@kind bits64]) ()
@@ -96,8 +99,8 @@ let to_position s =
            ~to_move:(parse_field "side to move" Piece.Color.of_string side)
            ~castling:(castling_of_string rights)
            ~en_passant:(en_passant_of_string target)
-           ~halfmove_clock:(parse_field "halfmove clock" Int.of_string_opt halfmove)
-           ~fullmove_number:(parse_field "fullmove number" Int.of_string_opt fullmove))
+           ~halfmove_clock:(parse_i64 "halfmove clock" halfmove)
+           ~fullmove_number:(parse_i64 "fullmove number" fullmove))
     | fields -> fail [%string "expected six fields, got %{List.length fields#Int}"]
   with
   | Failure message -> Error message

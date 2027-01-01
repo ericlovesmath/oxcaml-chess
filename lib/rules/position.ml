@@ -9,8 +9,9 @@ type t =
   ; to_move : Piece.Color.t
   ; castling : Castling.t
   ; en_passant : Bitboard.t
-  ; halfmove_clock : int
-  ; fullmove_number : int
+  ; halfmove_clock : i64
+  ; fullmove_number : i64
+  ; previous : t or_null (** [Null] after an irreversible move *)
   }
 
 (* TODO: Maybe I just expose [t] and also make the fields mutable *)
@@ -139,8 +140,8 @@ let invariant (t @ local) =
   let back_ranks = Bitboard.(rank_mask 0 lor rank_mask 7) in
   if not (Bitboard.is_empty Bitboard.(Board.kind_board board Pawn land back_ranks))
   then fail "a pawn is on rank 1 or rank 8";
-  if t.halfmove_clock < 0 then fail "halfmove clock is negative";
-  if t.fullmove_number < 1 then fail "fullmove number is below 1";
+  if I64.O.(t.halfmove_clock < #0L) then fail "halfmove clock is negative";
+  if I64.O.(t.fullmove_number < #1L) then fail "fullmove number is below 1";
   if attacked_by t (Board.king_square board (Piece.Color.flip to_move)) ~by:to_move
   then fail "the side that just moved left its king in check";
   if not (Bitboard.is_empty t.en_passant)
@@ -155,7 +156,16 @@ let create_exn ~board ~to_move ~castling ~en_passant ~halfmove_clock ~fullmove_n
     | T #(None, _) -> Bitboard.empty
     | T #(Some, square) -> Bitboard.of_square square
   in
-  let t = { board; to_move; castling; en_passant; halfmove_clock; fullmove_number } in
+  let t =
+    { board
+    ; to_move
+    ; castling
+    ; en_passant
+    ; halfmove_clock
+    ; fullmove_number
+    ; previous = Null
+    }
+  in
   invariant t;
   t
 ;;
@@ -166,11 +176,29 @@ let start =
     ~to_move:White
     ~castling:Castling.all
     ~en_passant:((Option_u.none [@kind bits64]) ())
-    ~halfmove_clock:0
-    ~fullmove_number:1
+    ~halfmove_clock:#0L
+    ~fullmove_number:#1L
 ;;
 
-let%template make_move (t @ local) move =
+(* NOTE: An en passant square that no pawn can use hides the first repeat, but not the
+   second *)
+let is_same (a @ local) (b @ local) =
+  Piece.Color.equal a.to_move b.to_move
+  && Board.equal a.board b.board
+  && Castling.equal a.castling b.castling
+  && Bitboard.equal a.en_passant b.en_passant
+;;
+
+let is_repetition (t @ local) =
+  let rec is_among (previous : t or_null @ local) =
+    match previous with
+    | Null -> false
+    | This earlier -> is_same t earlier || is_among earlier.previous
+  in
+  is_among t.previous [@nontail]
+;;
+
+let%template make_move (t @ m) move =
   let us = t.to_move in
   let from = Move.from move in
   let to_ = Move.to_ move in
@@ -185,20 +213,18 @@ let%template make_move (t @ local) move =
     | Double_push -> Bitboard.(shift (of_square from) (Direction.forward us))
     | Normal | En_passant | Castle -> Bitboard.empty
   in
-  let halfmove_clock =
-    if Piece.Kind.equal moved Pawn || Move.is_capture move
-    then 0
-    else t.halfmove_clock + 1
-  in
+  let is_irreversible = Piece.Kind.equal moved Pawn || Move.is_capture move in
+  let halfmove_clock = if is_irreversible then #0L else I64.O.(t.halfmove_clock + #1L) in
+  let previous = if is_irreversible then Null else This t in
   let fullmove_number =
     match us with
     | White -> t.fullmove_number
-    | Black -> t.fullmove_number + 1
+    | Black -> I64.O.(t.fullmove_number + #1L)
   in
   let castling = Castling.revoke t.castling (Bitboard.set left to_) in
   let to_move = Piece.Color.flip us in
   (let after =
-     { t with to_move; castling; en_passant; halfmove_clock; fullmove_number }
+     { t with to_move; castling; en_passant; halfmove_clock; fullmove_number; previous }
    in
    Board.make_move ([%addr after.board] [@mode local]) us move;
    after)
@@ -223,8 +249,8 @@ let to_string (t @ local) =
     [ [%string "%{color_name t.to_move} to move"]
     ; [%string "castling %{t.castling#Castling}"]
     ; [%string "en passant %{en_passant_to_string t}"]
-    ; [%string "halfmove %{t.halfmove_clock#Int}"]
-    ; [%string "fullmove %{t.fullmove_number#Int}"]
+    ; [%string "halfmove %{t.halfmove_clock#I64}"]
+    ; [%string "fullmove %{t.fullmove_number#I64}"]
     ]
   in
   let #(annotated, rest) =

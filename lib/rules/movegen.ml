@@ -172,5 +172,7 @@ let generate position ~into:moves =
 let find (position @ local) token =
   let moves = Movelist.create () in
   generate position ~into:moves;
-  Movelist.find moves ~f:(fun move -> String.equal (Move.to_string move) token) [@nontail]
+  Movelist.find moves ~f:(fun move ->
+    String.equal (Move.to_string move) token && Position.is_legal position move)
+  [@nontail]
 ;;

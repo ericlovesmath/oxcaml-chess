@@ -60,6 +60,25 @@ let%expect_test "captures, promotions and checks are played out past the horizon
     |}]
 ;;
 
+let%expect_test "the 50-move rule" =
+  [ "only a pawn move keeps the win", "7k/8/8/8/8/8/P7/KQ6 w - - 99 80"
+  ; "mate comes first", "6k1/5ppp/8/8/8/8/8/R3K3 w - - 99 80"
+  ; "check is not mate", "6k1/5pp1/8/8/8/8/8/R3K3 w - - 99 80"
+  ]
+  |> List.map ~f:(search_row ~depth:#3L)
+  |> Expectable.print;
+  [%expect
+    {|
+    ┌────────────────────────────────┬─────────────────────────────────────┬──────┬───────┐
+    │ case                           │ fen                                 │ move │ score │
+    ├────────────────────────────────┼─────────────────────────────────────┼──────┼───────┤
+    │ only a pawn move keeps the win │ 7k/8/8/8/8/8/P7/KQ6 w - - 99 80     │ a3   │  1010 │
+    │ mate comes first               │ 6k1/5ppp/8/8/8/8/8/R3K3 w - - 99 80 │ Ra8  │ 99999 │
+    │ check is not mate              │ 6k1/5pp1/8/8/8/8/8/R3K3 w - - 99 80 │ Rb1  │     0 │
+    └────────────────────────────────┴─────────────────────────────────────┴──────┴───────┘
+    |}]
+;;
+
 let%expect_test "deepening plays the last depth that finished" =
   let position = Fen.to_position_exn Fens.kiwipete in
   let row stop_at_check =

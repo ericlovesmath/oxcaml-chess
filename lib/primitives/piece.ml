@@ -4,7 +4,7 @@ module Color = struct
   type t =
     | White
     | Black
-  [@@deriving enumerate, equal]
+  [@@deriving enumerate, equal ~zero_alloc:strict]
 
   let flip = function
     | White -> Black

@@ -6,7 +6,7 @@ module Color : sig
   type t =
     | White
     | Black
-  [@@deriving enumerate, equal]
+  [@@deriving enumerate, equal ~zero_alloc:strict]
 
   val flip : t -> t [@@zero_alloc strict]
 

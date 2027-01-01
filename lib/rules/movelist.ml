@@ -56,8 +56,6 @@ let find (t @ local read) ~(f @ local) =
   go #0L [@nontail]
 ;;
 
-let exists (t @ local read) ~(f @ local) = (Option_u.is_some [@kind bits64]) (find t ~f)
-
 let[@inline] set_score (t @ local) i ~score =
   if i < #0L || i >= t.length
   then invalid_arg "Movelist.set_score: past the generated moves";

@@ -55,3 +55,31 @@ let%expect_test "invariant rejects illegal states" =
     └────────────────────────────┴─────────────────────────────────────────────────────┘
     |}]
 ;;
+
+let%expect_test "repetition" =
+  let row (case, fen, moves) =
+    let last =
+      List.fold moves ~init:(Fen.to_position_exn fen) ~f:(fun position uci ->
+        Position.make_move position (move position uci))
+    in
+    [%sexp { case : string; repeats = (Position.is_repetition last : bool) }]
+  in
+  [ "knights out and back", Fens.startpos, [ "g1f3"; "g8f6"; "f3g1"; "f6g8" ]
+  ; "castling rights lost", Fens.castling, [ "h1g1"; "a8b8"; "g1h1"; "b8a8" ]
+  ; ( "other side to move"
+    , "k7/8/8/8/8/8/8/K6R w - - 0 1"
+    , [ "h1h2"; "a8b8"; "h2h3"; "b8a8"; "h3h1" ] )
+  ]
+  |> List.map ~f:row
+  |> Expectable.print;
+  [%expect
+    {|
+    ┌──────────────────────┬─────────┐
+    │ case                 │ repeats │
+    ├──────────────────────┼─────────┤
+    │ knights out and back │ true    │
+    │ castling rights lost │ false   │
+    │ other side to move   │ false   │
+    └──────────────────────┴─────────┘
+    |}]
+;;

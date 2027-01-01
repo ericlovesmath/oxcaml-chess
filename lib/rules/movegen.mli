@@ -15,5 +15,5 @@ val generate_noisy : Position.t @ local -> into:Movelist.t @ local -> unit
 val generate_quiets : Position.t @ local -> into:Movelist.t @ local -> unit
 [@@zero_alloc strict]
 
-(** Find move associated with UCI move at given position *)
+(** The legal move with this UCI name, such as ["e2e4"] *)
 val find : Position.t @ local -> string -> (Move.t Option_u.t[@kind bits64])
