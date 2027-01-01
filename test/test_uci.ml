@@ -36,7 +36,7 @@ let%expect_test "basic simulation" =
     > disp
     8 r n b q k b n r   White to move
     7 p p p p . p p p   castling KQkq
-    6 . . . . . . . .   en passant e6
+    6 . . . . . . . .   en passant -
     5 . . . . p . . .   halfmove 0
     4 . . . . P . . .   fullmove 2
     3 . . . . . . . .
@@ -176,7 +176,7 @@ let%expect_test "a rejected position keeps the last one" =
     > disp
     8 r n b q k b n r   Black to move
     7 p p p p p p p p   castling KQkq
-    6 . . . . . . . .   en passant e3
+    6 . . . . . . . .   en passant -
     5 . . . . . . . .   halfmove 0
     4 . . . . P . . .   fullmove 1
     3 . . . . . . . .

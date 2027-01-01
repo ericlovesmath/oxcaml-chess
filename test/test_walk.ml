@@ -73,6 +73,14 @@ let check_generation position =
         [%string "%{name} in %{Fen.of_position position}: %{moves}, expected %{expected}"]
   in
   let all = generate_list position in
+  let is_legal_en_passant move =
+    match Move.kind move with
+    | En_passant -> Position.is_legal position move
+    | Normal | Double_push | Castle -> false
+  in
+  if (not (Bitboard.is_empty (Position.en_passant position)))
+     && List.is_empty (names all ~keep:is_legal_en_passant)
+  then failwith [%string "unusable en passant square in %{Fen.of_position position}"];
   let noisy = generate_list position ~generate:Movegen.generate_noisy in
   let quiets = generate_list position ~generate:Movegen.generate_quiets in
   check "generate_noisy" noisy (names all ~keep:is_noisy);
@@ -134,7 +142,7 @@ let%expect_test "rules that hold for every move" =
     ├────────────┼───────┼─────────┼────────────┼─────────┼────────────┤
     │ startpos   │  420  │  0      │ 0          │  0      │  0         │
     │ kiwipete   │ 2087  │  5      │ 1          │ 93      │  0         │
-    │ endgame    │  205  │ 52      │ 0          │  0      │  0         │
+    │ endgame    │  205  │ 50      │ 0          │  0      │  0         │
     │ promotions │  270  │ 42      │ 0          │  6      │ 48         │
     │ tricky     │ 1530  │ 66      │ 0          │  1      │  4         │
     │ midgame    │ 2125  │ 45      │ 0          │  0      │  0         │

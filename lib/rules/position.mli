@@ -27,7 +27,7 @@ val to_move : t @ local -> Piece.Color.t [@@zero_alloc strict]
 val castling : t @ local -> Castling.t [@@zero_alloc strict]
 
 (** The square a capturing pawn moves to, *not* the square of the pawn it captures. Empty
-    unless the last move was a double push. *)
+    unless a pawn can legally capture there. *)
 val en_passant : t @ local -> Bitboard.t
 [@@zero_alloc strict]
 

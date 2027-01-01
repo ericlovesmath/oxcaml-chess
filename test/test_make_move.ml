@@ -50,7 +50,7 @@ let%expect_test "a quiet move, a double push and a capture" =
       2 P P P P P P P P   2 P P P P . P P P
       1 R N B Q K B N R   1 R N B Q K B N R
         a b c d e f g h     a b c d e f g h
-      w KQkq - 0 1        b KQkq e3 0 1
+      w KQkq - 0 1        b KQkq - 0 1
 
     e4d5
       8 r n b q k b n r   8 r n b q k b n r
@@ -125,12 +125,13 @@ let%expect_test "the halfmove clock resets on a pawn move" =
       2 P P P P P P P P   2 . P P P P P P P
       1 R . B Q K B N R   1 R . B Q K B N R
         a b c d e f g h     a b c d e f g h
-      w KQkq - 7 5        b KQkq a3 0 5
+      w KQkq - 7 5        b KQkq - 0 5
     |}]
 ;;
 
-let%expect_test "a double push sets the en passant square" =
+let%expect_test "a double push sets the en passant square if a pawn can capture there" =
   show Fens.startpos "d2d4";
+  show "rnbqkbnr/ppp1pppp/8/8/3p4/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" "e2e4";
   show Fens.en_passant "g1f3";
   [%expect
     {|
@@ -144,7 +145,19 @@ let%expect_test "a double push sets the en passant square" =
       2 P P P P P P P P   2 P P P . P P P P
       1 R N B Q K B N R   1 R N B Q K B N R
         a b c d e f g h     a b c d e f g h
-      w KQkq - 0 1        b KQkq d3 0 1
+      w KQkq - 0 1        b KQkq - 0 1
+
+    e2e4
+      8 r n b q k b n r   8 r n b q k b n r
+      7 p p p . p p p p   7 p p p . p p p p
+      6 . . . . . . . .   6 . . . . . . . .
+      5 . . . . . . . .   5 . . . . . . . .
+      4 . . . p . . . .   4 . . . p P . . .
+      3 . . . . . . . .   3 . . . . . . . .
+      2 P P P P P P P P   2 P P P P . P P P
+      1 R N B Q K B N R   1 R N B Q K B N R
+        a b c d e f g h     a b c d e f g h
+      w KQkq - 0 1        b KQkq e3 0 1
 
     g1f3
       8 r n b q k b n r   8 r n b q k b n r

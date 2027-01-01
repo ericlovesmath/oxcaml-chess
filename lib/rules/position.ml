@@ -70,6 +70,29 @@ let is_legal (t @ local) move =
   Bitboard.(is_empty (attackers - captured))
 ;;
 
+(** Keeps [target] only if [capturer] can legally capture en passant there. [t] is from
+    before or after the double push. *)
+let legal_en_passant (t @ local) ~capturer target =
+  let pusher = Piece.Color.flip capturer in
+  let king = Board.king_square t.board capturer in
+  let pawns = Board.piece_board t.board #{ color = capturer; kind = Pawn } in
+  let capturers = Bitboard.(Attacks.pawn pusher target land pawns) in
+  let push_squares = Bitboard.(shift target North lor shift target South) in
+  let is_safe from =
+    let open Bitboard in
+    let occupancy =
+      (Board.occupancy t.board - push_squares - of_square from) lor target
+    in
+    is_empty (attackers_to t ~occupancy king ~by:pusher - push_squares)
+  in
+  let is_legal =
+    (not (Bitboard.is_empty capturers))
+    && (is_safe (Bitboard.lowest_square capturers)
+        || is_safe (Bitboard.highest_square capturers))
+  in
+  if is_legal then target else Bitboard.empty
+;;
+
 let fail message = failwith [%string "Position: %{message}"]
 
 (** Checks position only has potentially valid number of pieces *)
@@ -167,7 +190,7 @@ let create_exn ~board ~to_move ~castling ~en_passant ~halfmove_clock ~fullmove_n
     }
   in
   invariant t;
-  t
+  { t with en_passant = legal_en_passant t ~capturer:to_move en_passant }
 ;;
 
 let start =
@@ -180,8 +203,6 @@ let start =
     ~fullmove_number:#1L
 ;;
 
-(* NOTE: An en passant square that no pawn can use hides the first repeat, but not the
-   second *)
 let is_same (a @ local) (b @ local) =
   Piece.Color.equal a.to_move b.to_move
   && Board.equal a.board b.board
@@ -210,7 +231,9 @@ let%template make_move (t @ m) move =
   in
   let en_passant =
     match Move.kind move with
-    | Double_push -> Bitboard.(shift (of_square from) (Direction.forward us))
+    | Double_push ->
+      Bitboard.(shift (of_square from) (Direction.forward us))
+      |> legal_en_passant t ~capturer:(Piece.Color.flip us)
     | Normal | En_passant | Castle -> Bitboard.empty
   in
   let is_irreversible = Piece.Kind.equal moved Pawn || Move.is_capture move in
