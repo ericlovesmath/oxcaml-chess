@@ -7,7 +7,7 @@ An experiment writing a chess engine in [OxCaml](https://oxcaml.org/).
 ## Features
 
 - Bitboard movegen, checked against known `perft` values
-- Alpha-beta search with MVV-LVA move ordering and a minimal evaluation
+- Alpha-beta search with iterative deepening, MVV-LVA move ordering, and minimal eval
 - [UCI](https://en.wikipedia.org/wiki/Universal_Chess_Interface) support
 - No heap allocation during search!
 
@@ -37,4 +37,12 @@ Or talk to it directly through UCI:
 
 ```bash
 printf 'position startpos moves e2e4 e7e5\ndisp\ngo\nquit\n' | ./_build/default/bin/main.exe
+```
+
+We can measure ELO against an older version or Stockfish using fastchess:
+
+```bash
+scripts/match HEAD
+scripts/match -n 400 main~2
+scripts/match -t "5+0.05" stockfish:1800
 ```

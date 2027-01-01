@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+
+# Plays the working tree against a commit or Stockfish
+
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [[ ${1:---help} == --help ]]; then
+    cat <<'HELP'
+Usage: scripts/match [-n GAMES] [-t TC] OPPONENT
+
+  scripts/match HEAD
+  scripts/match stockfish:1800
+
+  -n GAMES  games to run (default: 200)
+  -t TC     time control (default: 5+0.05)
+HELP
+    exit
+fi
+
+games=200
+tc=5+0.05
+while getopts n:t: flag; do
+    case $flag in
+    n) games=$OPTARG ;;
+    t) tc=$OPTARG ;;
+    *) exit 2 ;;
+    esac
+done
+shift $((OPTIND - 1))
+opponent=${1:?missing opponent}
+
+book=${MATCH_BOOK:?run this from nix develop}
+match=_match/$(date +%F_%H-%M-%S)_vs_${opponent//[:\/]/-}
+tmp=$match.tmp
+trap 'rm -rf "$tmp"; git worktree prune' EXIT
+
+if [[ $opponent == stockfish:* ]]; then
+    engine=$(command -v stockfish)
+    options=(option.UCI_LimitStrength=true option.UCI_Elo="${opponent#*:}")
+else
+    git worktree add --quiet --detach "$tmp/opponent" "$opponent"
+    dune build --root "$tmp/opponent" --profile release ./bin/main.exe
+    engine=$tmp/opponent/_build/default/bin/main.exe
+    options=()
+fi
+
+dune build --profile release ./bin/main.exe
+mkdir -p "$tmp"
+cp _build/default/bin/main.exe "$tmp/working-tree"
+
+# Each round plays one opening twice, with colours swapped.
+# Engines sharing a core steal time from each other, so leave some free
+fastchess \
+    -engine name=working-tree cmd="$tmp/working-tree" \
+    -engine name="$opponent" cmd="$engine" "${options[@]}" \
+    -each tc="$tc" \
+    -rounds $((games / 2)) -repeat \
+    -recover \
+    -concurrency $(($(nproc) / 2 - 1)) \
+    -openings file="$book" format=pgn order=random \
+    -pgnout file="$match.pgn" \
+    -config outname="$tmp/config.json" |
+    grep --line-buffered -v ' game '

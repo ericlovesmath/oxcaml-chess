@@ -40,6 +40,13 @@
         odoc-parser = "3.2.2";
       };
 
+      # For scripts/match
+      openingBook = pkgs.fetchzip {
+        url = "https://github.com/official-stockfish/books/raw/221d01bda37e5378544665be046ba9bfe78ff30a/8moves_v3.pgn.zip";
+        hash = "sha256-wRkFYhWDqGVwCFpk63OkxQ/byyW6qrmPLP62ctwrefc=";
+        stripRoot = false;
+      };
+
       packages =
         (opam-nix.lib.${system}.buildOpamProject {
           repos = [
@@ -57,9 +64,14 @@
 
       devShells.${system}.default = pkgs.mkShell {
         inputsFrom = [ packages.oxcaml-chess ];
-        packages = map (name: packages.${name}) (lib.attrNames editorTools) ++ [
-          pkgs.linuxPackages.perf
-        ];
+        packages =
+          map (name: packages.${name}) (lib.attrNames editorTools)
+          ++ (with pkgs; [
+            linuxPackages.perf
+            fastchess
+            stockfish
+          ]);
+        MATCH_BOOK = "${openingBook}/8moves_v3.pgn";
       };
     };
 }
