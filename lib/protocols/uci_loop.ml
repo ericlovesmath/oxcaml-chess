@@ -8,13 +8,19 @@ let now () = Span.of_int63_ns (Time_now.nanosecond_counter_for_timing ())
 (** Buffer to ensure output reaches GUI *)
 let overhead = Span.of_int_ms 10
 
+(* TODO: Once [stop] is read on another thread, that thread can watch the clock too, and
+   [should_stop] becomes one read of an atomic flag, without the counter. *)
 let think position ~max_depth time =
   let should_stop =
     match time with
     | Null -> fun () -> false
     | This time ->
       let deadline = Span.(now () + time - overhead) in
-      fun () -> Span.(now () >= deadline)
+      let calls = ref 0 in
+      (* 64 arbitrarily chosen *)
+      fun () ->
+        incr calls;
+        !calls land 63 = 0 && Span.(now () >= deadline)
   in
   Search.iterative_deepening position ~max_depth ~should_stop
 ;;
